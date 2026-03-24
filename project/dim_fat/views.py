@@ -18,10 +18,11 @@ from sqlalchemy import func, distinct, and_, or_, cast, Date
 from sqlalchemy.sql import label
 from sqlalchemy.orm import aliased
 from project import db, app
-from project.models import st_unidades, st_usuarios, st_planos_entregas, st_planos_trabalho,\
+from project.models import di_objetivos, di_planejamentos, st_objetivos, st_planejamentos,\
+                           st_unidades, st_usuarios, st_planos_entregas, st_planos_trabalho,\
                            st_planos_trabalhos_entregas, st_entregas, st_avaliacoes, st_trabalhos,\
                            di_tempo, di_unidades, di_usuarios, di_planos_entregas, di_planos_trabalho,\
-                           di_avaliacoes, di_trabalhos, di_entregas, ft_entregas, tr_ft_entregas, ft_desempenho
+                           di_avaliacoes, di_trabalhos, di_entregas, ft_planejamento, ft_desempenho
 
 from project.dim_fat.forms import FatoForm
 import os
@@ -377,6 +378,55 @@ def carga_dimensoes():
         db.session.add(nova_entrega)
     db.session.commit()
     LOGGER.info(f'Dimensão di_entregas preenchida.')
+
+        # Criando a di_objetivos
+
+        # Limpa tabela di_objetivos
+    db.session.query(di_objetivos).delete()
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_objetivos esvaziada.')
+
+        # Lê os dados da st_planos_entregas
+    ler_st_objetivos = st_objetivos.query.all()
+
+        # Popula a di_objetivos
+    for objetivo in ler_st_objetivos:
+        novo_objetivo = di_objetivos(id                 = objetivo.id,
+                                     planejamento_id     = objetivo.planejamento_id,
+                                     sequencia          = objetivo.sequencia,
+                                     fundamentacao      = objetivo.fundamentacao,
+                                     nome               = objetivo.nome,
+                                     eixo_tematico_nome = objetivo.eixo_tematico_nome)
+        
+        db.session.add(novo_objetivo)
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_objetivos preenchida.')
+
+        # Criando a di_planejamentos
+
+        # Limpa tabela di_planejamentos
+    db.session.query(di_planejamentos).delete()
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_planejamentos esvaziada.')
+
+        # Lê os dados da st_planos_entregas
+    ler_st_planejamentos = st_planejamentos.query.all()
+
+        # Popula a di_planejamentos
+    for planejamento in ler_st_planejamentos:
+        novo_planejamento = di_planejamentos(id             = planejamento.id,
+                                             nome           = planejamento.nome,
+                                             missao         = planejamento.missao,
+                                             visao          = planejamento.visao,
+                                             data_inicio    = planejamento.data_inicio,
+                                             data_fim       = planejamento.data_fim,
+                                             valores        = planejamento.valores,
+                                             entidade_nome  = planejamento.entidade_nome,
+                                             entidade_sigla = planejamento.entidade_sigla)
+        
+        db.session.add(novo_planejamento)
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_planejamentos preenchida.')    
 
 
 ################################
@@ -918,6 +968,83 @@ def carga_dimensoes():
 #         elapsed_time = (end_time - start_time)/60
 #         LOGGER.info(f'Tempo total de carga da ft_entregas: {elapsed_time:.2f} minutos.')
 #         LOGGER.info(f'...')
+
+
+######################################
+# Função para criar a ft_planejamento
+###################################
+
+def carga_ft_planejamento(*args):
+    """ 
+    Preenche a tabela fato ft_planejamento.
+    """
+    with app.app_context():
+        
+        start_time = time.perf_counter()
+
+        if 'di_tempo' in args:
+
+            # Limpa tabela ft_planejamento
+            db.session.query(ft_planejamento).delete()
+            db.session.commit()
+            LOGGER.info(f'...')
+            LOGGER.info(f'Fato ft_planejamento esvaziada.')
+
+            LOGGER.info(f'Iniciando construção de ft_planejamento, já conectanto com di_tempo.')
+
+    # Montando ft_planejamento a partir de di_planejamentos e juntando com di_tempo, usando data_inicio como referência (pegando sk da dimensão)
+    
+            ft_planejamento_tempo = db.session.query(di_planejamentos.id,
+                                                     di_planejamentos.di_planejamentos_id,
+                                                     label('di_tempo_ini_id', di_tempo.id)) \
+                                    .join(di_tempo, cast(di_planejamentos.data_inicio, Date) == cast(di_tempo.db_data, Date)) \
+                                    .all()
+            
+            LOGGER.info(f'  ft_planejamento com di_tempo: {len(ft_planejamento_tempo)} registros.')
+            for item in ft_planejamento_tempo:  # percorre os resultados do join e cria regisrtros na ft_planejamento, um a um.
+                ## Aqui ft_planejamento é criada, pois recebe dados pela primeira vez
+                nova_ft_planejamento = ft_planejamento(di_planejamentos_id = item.di_planejamentos_id,
+                                                       di_tempo_ini_id     = item.di_tempo_ini_id,
+                                                       di_objetivos_id     = -1)
+                
+                db.session.add(nova_ft_planejamento)  
+            db.session.commit()
+            LOGGER.info(f'  ft_planejamento criada e conectada com di_tempo.')
+
+    # ft_planejamento com di_objetivos
+
+        if 'di_objetivos' in args:
+            LOGGER.info(f'Iniciando ligação da ft_planejamento com di_objetivos.')
+            # Juntando referência a objetivos (pegando chaves substitutas)
+            planejameto_obj = db.session.query(di_objetivos.di_objetivos_id,
+                                               ft_planejamento.di_planejamentos_id,
+                                               ft_planejamento.di_tempo_ini_id) \
+                                .join(di_planejamentos, di_planejamentos.di_planejamentos_id == ft_planejamento.di_planejamentos_id)\
+                                .outerjoin(di_objetivos, di_objetivos.planejamento_id == di_planejamentos.id) \
+                                .all()
+            LOGGER.info(f'  ft_planejamento com di_objetivos: {len(planejameto_obj)} registros.')
+
+            # Limpa tabela ft_planejamento. Ela será recriada a partir da consulta acima
+            db.session.query(ft_planejamento).delete()
+            db.session.commit()
+
+            for item in planejameto_obj:  
+                if item.di_objetivos_id is None:
+                    ob_sk = -1
+                else:   
+                    ob_sk = item.di_objetivos_id
+
+                nova_ft_planejamento = ft_planejamento(di_planejamento_id = item.di_planejamento_id,
+                                                       di_tempo_ini_id = item.di_tempo_ini_id,
+                                                       di_objetivos_id       = ob_sk)
+            
+                db.session.add(nova_ft_planejamento)  
+            db.session.commit()
+            LOGGER.info(f'  ft_planejamento conectada com com di_objetivos.')
+
+
+
+
 
 
 ######################################

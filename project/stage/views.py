@@ -74,7 +74,7 @@ def consultaPetrvs(**entrada):
                       CASE WHEN usuarios.nome_jornada IS NULL THEN 'N.I.' ELSE usuarios.nome_jornada END AS nome_jornada,\
                       CASE WHEN usuarios.cod_jornada IS NULL THEN -1 ELSE usuarios.cod_jornada END AS cod_jornada \
                FROM usuarios \
-               LEFT OUTER JOIN tipos_modalidades_siape ON tipos_modalidades_siape.id = usuarios.tipo_modalidade_id \
+               LEFT OUTER JOIN tipos_modalidades_siape ON tipos_modalidades_siape.tipo_modalidade_id = usuarios.tipo_modalidade_id \
                WHERE usuarios.deleted_at IS NULL"
 
     elif entrada['tabela'] == 'st_planos_entregas':
@@ -215,6 +215,33 @@ def consultaPetrvs(**entrada):
                 LEFT OUTER JOIN unidades ON unidades.id = atividades.unidade_id \
                 WHERE atividades.deleted_at IS NULL AND \
                       planos_trabalhos_consolidacoes.deleted_at IS NULL"
+    
+    elif entrada['tabela'] == 'st_objetivos':
+
+        sql = "SELECT planejamentos_objetivos.id,\
+                      planejamentos_objetivos.planejamento_id,\
+                      planejamentos_objetivos.sequencia,\
+                      planejamentos_objetivos.fundamentacao,\
+                      planejamentos_objetivos.nome,\
+                      eixos_tematicos.nome AS eixo_tematico_nome\
+                FROM planejamentos_objetivos \
+                LEFT OUTER JOIN eixos_tematicos ON eixos_tematicos.id = planejamentos_objetivos.eixo_tematico_id \
+                WHERE planejamentos_objetivos.deleted_at IS NULL"
+        
+    elif entrada['tabela'] == 'st_planejamentos':
+
+        sql = "SELECT planejamentos.id,\
+                      planejamentos.nome,\
+                      planejamentos.missao,\
+                      planejamentos.visao,\
+                      planejamentos.data_inicio,\
+                      planejamentos.data_fim,\
+                      planejamentos.valores,\
+                      entidades.sigla AS entidade_sigla,\
+                      entidades.nome AS entidade_nome\
+                FROM planejamentos \
+                LEFT OUTER JOIN entidades ON entidades.id = planejamentos.entidade_id \
+                WHERE planejamentos.deleted_at IS NULL"    
     
     else:
         flash('TIPO INVÁLIDO','erro')
@@ -413,6 +440,8 @@ def carrega_stage():
 
     LOGGER.info('Tabela st_lotacoes carregada com sucesso.')
 
+    ## ********
+
     ## fazer a carga de st_trabalhos via pandas
 
         # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
@@ -434,6 +463,36 @@ def carrega_stage():
     dados.to_sql(name='st_trabalhos', con=db.engine, if_exists='replace', index=False)
 
     LOGGER.info('Tabela st_trabalhos carregada com sucesso.')
+    
+    ## ********
+
+    ## fazer a carga de st_objetivos via pandas
+
+        # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
+    dados = consultaPetrvs(tabela = 'st_objetivos')
+
+        # Trata os dados, se necessário
+    
+        # Joga os dados do dataframe na tabela de stage
+    dados.to_sql(name='st_objetivos', con=db.engine, if_exists='replace', index=False)
+
+    LOGGER.info('Tabela st_objetivos carregada com sucesso.')
+
+    ## *********
+
+    ## fazer a carga de st_planejamentos via pandas
+
+        # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
+    dados = consultaPetrvs(tabela = 'st_planejamentos')
+
+        # Trata os dados, se necessário
+    
+        # Joga os dados do dataframe na tabela de stage
+    dados.to_sql(name='st_planejamentos', con=db.engine, if_exists='replace', index=False)
+
+    LOGGER.info('Tabela st_planejamentos carregada com sucesso.')
+
+    ## *********
 
     return
 

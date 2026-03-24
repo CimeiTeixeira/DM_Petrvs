@@ -425,6 +425,70 @@ class st_trabalhos(db.Model):
         self.forca_trabalho                     = forca_trabalho
 
 
+# STAGE Objetivos
+
+class st_objetivos(db.Model):
+
+    __tablename__ = 'st_objetivos'
+    # __table_args__ = {"schema": ""}
+
+    id            = db.Column(db.String, primary_key = True)
+    sequencia     = db.Column(db.String)
+    fundamentacao = db.Column(db.String)
+    nome          = db.Column(db.String)
+    eixo_tematico_nome = db.Column(db.String)
+
+    def __init__(self, id
+                     , sequencia
+                     , fundamentacao
+                     , nome
+                     , eixo_tematico_nome):
+        
+        self.id            = id
+        self.sequencia     = sequencia
+        self.fundamentacao = fundamentacao
+        self.nome          = nome
+        self.eixo_tematico_nome = eixo_tematico_nome
+        
+# STAGE Planejamentos
+
+class st_planejamentos(db.Model):
+
+    __tablename__ = 'st_planejamentos'
+    # __table_args__ = {"schema": ""}
+
+    id             = db.Column(db.String, primary_key = True)
+    nome           = db.Column(db.String)
+    missao         = db.Column(db.String)
+    visao          = db.Column(db.String)
+    data_inicio    = db.Column(db.DateTime)
+    data_fim       = db.Column(db.DateTime)
+    valores        = db.Column(db.String)
+    entidade_sigla = db.Column(db.String)
+    entidade_nome  = db.Column(db.String)
+
+    def __init__(self, id
+                     , nome
+                     , missao
+                     , visao
+                     , data_inicio
+                     , data_fim
+                     , valores
+                     , entidade_sigla
+                     , entidade_nome):
+        
+        self.id            = id
+        self.nome          = nome
+        self.missao        = missao
+        self.visao         = visao
+        self.data_inicio   = data_inicio
+        self.data_fim      = data_fim
+        self.valores       = valores
+        self.entidade_sigla = entidade_sigla
+        self.entidade_nome  = entidade_nome
+
+
+
 ######
 ##
 ##  D I M E S S Õ E S  E  F A T O S
@@ -805,6 +869,72 @@ class di_entregas(db.Model):
             self.grupo_desc           = grupo_desc
 
 
+class di_objetivos(db.Model):
+
+    __tablename__ = 'di_objetivos'
+    # __table_args__ = {"schema": ""}
+
+    di_objetivos_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id            = db.Column(db.String)
+    planejamento_id = db.Column(db.String)
+    sequencia     = db.Column(db.String)
+    fundamentacao = db.Column(db.String)
+    nome          = db.Column(db.String)
+    eixo_tematico_nome = db.Column(db.String)
+
+    def __init__(self, id
+                     , planejamento_id
+                     , sequencia
+                     , fundamentacao
+                     , nome
+                     , eixo_tematico_nome):
+        
+        self.id            = id
+        self.planejamento_id = planejamento_id
+        self.sequencia     = sequencia
+        self.fundamentacao = fundamentacao
+        self.nome          = nome
+        self.eixo_tematico_nome = eixo_tematico_nome
+        
+
+class di_planejamentos(db.Model):
+
+    __tablename__ = 'di_planejamentos'
+    # __table_args__ = {"schema": ""}
+
+    di_planejamentos_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id             = db.Column(db.String, primary_key = True)
+    nome           = db.Column(db.String)
+    missao         = db.Column(db.String)
+    visao          = db.Column(db.String)
+    data_inicio    = db.Column(db.DateTime)
+    data_fim       = db.Column(db.DateTime)
+    valores        = db.Column(db.String)
+    entidade_sigla = db.Column(db.String)
+    entidade_nome  = db.Column(db.String)
+
+    def __init__(self, id
+                     , nome
+                     , missao
+                     , visao
+                     , data_inicio
+                     , data_fim
+                     , valores
+                     , entidade_sigla
+                     , entidade_nome):
+        
+        self.id            = id
+        self.nome          = nome
+        self.missao        = missao
+        self.visao         = visao
+        self.data_inicio   = data_inicio
+        self.data_fim      = data_fim
+        self.valores       = valores
+        self.entidade_sigla = entidade_sigla
+        self.entidade_nome  = entidade_nome
+
+
+
 class ft_entregas(db.Model):
 
     __tablename__ = 'ft_entregas'
@@ -908,7 +1038,23 @@ class ft_desempenho(db.Model):
         self.prazo                 = prazo
         self.tempo_utilizado       = tempo_utilizado
 
+class ft_planejamento(db.Model):
 
+    __tablename__ = 'ft_planejamento'
+
+    ft_planejamento_id  = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    di_tempo_ini_id       = db.Column(db.Integer)
+    di_planejamentos_id = db.Column(db.Integer) 
+    di_objetivos_id     = db.Column(db.Integer)
+
+    def __init__(self,
+                 di_planejamentos_id,
+                 di_tempo_ini_id,
+                 di_objetivos_id):
+        
+        self.di_planejamentos_id = di_planejamentos_id
+        self.di_tempo_ini_id     = di_tempo_ini_id
+        self.di_objetivos_id     = di_objetivos_id
 
 
 # Tabelas de trabalho
