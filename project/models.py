@@ -15,10 +15,7 @@
 """
 # models.py
 
-from project import app
 from project import db
-from datetime import datetime, date
-import os
 
 ######
 ##
@@ -432,24 +429,75 @@ class st_objetivos(db.Model):
     __tablename__ = 'st_objetivos'
     # __table_args__ = {"schema": ""}
 
-    id            = db.Column(db.String, primary_key = True)
-    sequencia     = db.Column(db.String)
-    fundamentacao = db.Column(db.String)
-    nome          = db.Column(db.String)
-    eixo_tematico_nome = db.Column(db.String)
+    id                   = db.Column(db.String, primary_key = True)
+    planejamento_id      = db.Column(db.String)
+    sequencia            = db.Column(db.String)
+    fundamentacao        = db.Column(db.String)
+    nome                 = db.Column(db.String)
+    eixo_tematico_nome   = db.Column(db.String)
+    entrega_id           = db.Column(db.String)
+    objetivo_pai_id      = db.Column(db.String)
+    objetivo_superior_id = db.Column(db.String)
 
     def __init__(self, id
+                     , planejamento_id
                      , sequencia
                      , fundamentacao
                      , nome
-                     , eixo_tematico_nome):
+                     , eixo_tematico_nome
+                     , entrega_id
+                     , objetivo_pai_id
+                     , objetivo_superior_id):
         
-        self.id            = id
-        self.sequencia     = sequencia
-        self.fundamentacao = fundamentacao
-        self.nome          = nome
+        self.id              = id
+        self.planejamento_id = planejamento_id
+        self.sequencia       = sequencia
+        self.fundamentacao   = fundamentacao
+        self.nome            = nome
         self.eixo_tematico_nome = eixo_tematico_nome
+        self.entrega_id      = entrega_id
+        self.objetivo_pai_id = objetivo_pai_id
+        self.objetivo_superior_id = objetivo_superior_id
         
+# STAGE Objetivos_Entregas
+
+class st_objetivos_entregas(db.Model):
+
+    __tablename__ = 'st_objetivos_entregas'
+    # __table_args__ = {"schema": ""}
+
+    id                       = db.Column(db.String, primary_key = True)
+    planejamento_objetivo_id = db.Column(db.String)
+    entrega_id               = db.Column(db.String)
+
+    def __init__(self, id
+                     , planejamento_objetivo_id
+                     , entrega_id):
+        
+        self.id                       = id
+        self.planejamento_objetivo_id = planejamento_objetivo_id
+        self.entrega_id               = entrega_id
+
+
+# STAGE Processos_Entregas
+
+class st_processos_entregas(db.Model):
+
+    __tablename__ = 'st_processos_entregas'
+    # __table_args__ = {"schema": ""}
+
+    id                 = db.Column(db.String, primary_key = True)
+    cadeia_processo_id = db.Column(db.String)
+    entrega_id         = db.Column(db.String)
+
+    def __init__(self, id
+                     , cadeia_processo_id
+                     , entrega_id):
+        
+        self.id                 = id
+        self.cadeia_processo_id = cadeia_processo_id
+        self.entrega_id         = entrega_id
+
 # STAGE Planejamentos
 
 class st_planejamentos(db.Model):
@@ -486,6 +534,63 @@ class st_planejamentos(db.Model):
         self.valores       = valores
         self.entidade_sigla = entidade_sigla
         self.entidade_nome  = entidade_nome
+
+# STAGE Processos
+
+class st_processos(db.Model):
+
+    __tablename__ = 'st_processos'
+    # __table_args__ = {"schema": ""}
+
+    id              = db.Column(db.String, primary_key = True)
+    sequencia       = db.Column(db.String)
+    nome            = db.Column(db.String)
+    cadeia_valor_id = db.Column(db.String)
+    processo_pai_id = db.Column(db.String)
+    entrega_id      = db.Column(db.String)
+
+    def __init__(self, id
+                     , sequencia
+                     , nome
+                     , cadeia_valor_id
+                     , processo_pai_id
+                     , entrega_id):
+        
+        self.id              = id
+        self.sequencia       = sequencia
+        self.nome            = nome
+        self.cadeia_valor_id = cadeia_valor_id
+        self.processo_pai_id = processo_pai_id
+        self.entrega_id      = entrega_id
+
+
+# STAGE Cadeia de Valor
+
+class st_cadeia_valor(db.Model):
+
+    __tablename__ = 'st_cadeia_valor'
+    # __table_args__ = {"schema": ""}
+
+    id                = db.Column(db.String, primary_key = True)
+    nome              = db.Column(db.String)
+    entidade_id       = db.Column(db.String)
+    unidade_id        = db.Column(db.String)
+    data_inicio       = db.Column(db.DateTime)
+    data_fim          = db.Column(db.DateTime)
+
+    def __init__(self, id
+                     , nome
+                     , entidade_id
+                     , unidade_id
+                     , data_inicio
+                     , data_fim):
+        
+        self.id                = id
+        self.nome              = nome
+        self.entidade_id       = entidade_id
+        self.unidade_id        = unidade_id
+        self.data_inicio       = data_inicio
+        self.data_fim          = data_fim
 
 
 
@@ -572,6 +677,12 @@ class di_planos_entregas(db.Model):
     data_fim              = db.Column(db.DateTime)
     data_arquivamento     = db.Column(db.DateTime)
     status                = db.Column(db.String)
+    planejamento_id     = db.Column(db.String)
+    cadeia_valor_id     = db.Column(db.String)
+    unidade_id          = db.Column(db.String)
+    programa_id         = db.Column(db.String)
+    avaliacao_id        = db.Column(db.String)
+    okr_id              = db.Column(db.String)
 
     def __init__(self, id
                      , nome
@@ -579,15 +690,27 @@ class di_planos_entregas(db.Model):
                      , data_inicio
                      , data_fim
                      , data_arquivamento
-                     , status):
+                     , status
+                     , planejamento_id
+                     , cadeia_valor_id
+                     , unidade_id
+                     , programa_id
+                     , avaliacao_id
+                     , okr_id):
         
-        self.id                     = id
-        self.nome                   = nome
-        self.numero                 = numero
-        self.data_inicio            = data_inicio
-        self.data_fim               = data_fim
-        self.data_arquivamento      = data_arquivamento
-        self.status                 = status
+        self.id                = id
+        self.nome              = nome
+        self.numero            = numero
+        self.data_inicio       = data_inicio
+        self.data_fim          = data_fim
+        self.data_arquivamento = data_arquivamento
+        self.status            = status
+        self.planejamento_id   = planejamento_id
+        self.cadeia_valor_id   = cadeia_valor_id
+        self.unidade_id        = unidade_id
+        self.programa_id       = programa_id
+        self.avaliacao_id      = avaliacao_id
+        self.okr_id            = okr_id
 
 
 class di_planos_trabalho(db.Model):
@@ -875,26 +998,35 @@ class di_objetivos(db.Model):
     # __table_args__ = {"schema": ""}
 
     di_objetivos_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    id            = db.Column(db.String)
+    id              = db.Column(db.String)
     planejamento_id = db.Column(db.String)
-    sequencia     = db.Column(db.String)
-    fundamentacao = db.Column(db.String)
-    nome          = db.Column(db.String)
+    sequencia       = db.Column(db.String)
+    fundamentacao   = db.Column(db.String)
+    nome            = db.Column(db.String)
     eixo_tematico_nome = db.Column(db.String)
+    entrega_id      = db.Column(db.String)
+    objetivo_pai_id      = db.Column(db.String)
+    objetivo_superior_id = db.Column(db.String)
 
     def __init__(self, id
                      , planejamento_id
                      , sequencia
                      , fundamentacao
                      , nome
-                     , eixo_tematico_nome):
+                     , eixo_tematico_nome
+                     , entrega_id
+                     , objetivo_pai_id
+                     , objetivo_superior_id):
         
-        self.id            = id
+        self.id              = id
         self.planejamento_id = planejamento_id
-        self.sequencia     = sequencia
-        self.fundamentacao = fundamentacao
-        self.nome          = nome
+        self.sequencia       = sequencia
+        self.fundamentacao   = fundamentacao
+        self.nome            = nome
         self.eixo_tematico_nome = eixo_tematico_nome
+        self.entrega_id      = entrega_id
+        self.objetivo_pai_id = objetivo_pai_id
+        self.objetivo_superior_id = objetivo_superior_id
         
 
 class di_planejamentos(db.Model):
@@ -903,7 +1035,7 @@ class di_planejamentos(db.Model):
     # __table_args__ = {"schema": ""}
 
     di_planejamentos_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    id             = db.Column(db.String, primary_key = True)
+    id             = db.Column(db.String)
     nome           = db.Column(db.String)
     missao         = db.Column(db.String)
     visao          = db.Column(db.String)
@@ -932,6 +1064,62 @@ class di_planejamentos(db.Model):
         self.valores       = valores
         self.entidade_sigla = entidade_sigla
         self.entidade_nome  = entidade_nome
+
+class di_processos(db.Model):
+
+    __tablename__ = 'di_processos'
+    # __table_args__ = {"schema": ""}
+
+    di_processos_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id              = db.Column(db.String)
+    sequencia       = db.Column(db.String)
+    nome            = db.Column(db.String)
+    cadeia_valor_id = db.Column(db.String)
+    processo_pai_id = db.Column(db.String)
+    entrega_id      = db.Column(db.String)
+
+    def __init__(self, id
+                     , sequencia
+                     , nome
+                     , cadeia_valor_id
+                     , processo_pai_id
+                     , entrega_id):
+        
+        self.id              = id
+        self.sequencia       = sequencia
+        self.nome            = nome
+        self.cadeia_valor_id = cadeia_valor_id
+        self.processo_pai_id = processo_pai_id
+        self.entrega_id      = entrega_id
+
+
+class di_cadeia_valor(db.Model):
+
+    __tablename__ = 'di_cadeia_valor'
+    # __table_args__ = {"schema": ""}
+
+    di_cadeia_valor_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id                 = db.Column(db.String)
+    nome               = db.Column(db.String)
+    entidade_id        = db.Column(db.String)
+    unidade_id         = db.Column(db.String)
+    data_inicio        = db.Column(db.DateTime)
+    data_fim           = db.Column(db.DateTime)
+
+    def __init__(self, id
+                     , nome
+                     , entidade_id
+                     , unidade_id
+                     , data_inicio
+                     , data_fim):
+        
+        self.id                = id
+        self.nome              = nome
+        self.entidade_id       = entidade_id
+        self.unidade_id        = unidade_id
+        self.data_inicio       = data_inicio
+        self.data_fim          = data_fim
+
 
 
 
@@ -1012,6 +1200,8 @@ class ft_desempenho(db.Model):
     di_avaliacao_id       = db.Column(db.Integer)
     di_entregas_id        = db.Column(db.Integer)
     di_tempo_dist_id      = db.Column(db.Integer)
+    di_objetivos_id       = db.Column(db.Integer)
+    di_processos_id       = db.Column(db.Integer)
     prazo                 = db.Column(db.Integer)
     tempo_utilizado       = db.Column(db.Integer)
 
@@ -1024,6 +1214,8 @@ class ft_desempenho(db.Model):
                      , di_avaliacao_id
                      , di_entregas_id
                      , di_tempo_dist_id
+                     , di_objetivos_id
+                     , di_processos_id
                      , prazo
                      , tempo_utilizado):
                      
@@ -1035,6 +1227,8 @@ class ft_desempenho(db.Model):
         self.di_avaliacao_id       = di_avaliacao_id
         self.di_entregas_id        = di_entregas_id
         self.di_tempo_dist_id      = di_tempo_dist_id
+        self.di_objetivos_id       = di_objetivos_id
+        self.di_processos_id       = di_processos_id
         self.prazo                 = prazo
         self.tempo_utilizado       = tempo_utilizado
 
@@ -1043,18 +1237,95 @@ class ft_planejamento(db.Model):
     __tablename__ = 'ft_planejamento'
 
     ft_planejamento_id  = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    di_tempo_ini_id       = db.Column(db.Integer)
+    di_tempo_ini_id     = db.Column(db.Integer)
     di_planejamentos_id = db.Column(db.Integer) 
     di_objetivos_id     = db.Column(db.Integer)
+    di_entregas_id      = db.Column(db.Integer)
 
     def __init__(self,
                  di_planejamentos_id,
                  di_tempo_ini_id,
-                 di_objetivos_id):
+                 di_objetivos_id,
+                 di_entregas_id):
         
         self.di_planejamentos_id = di_planejamentos_id
         self.di_tempo_ini_id     = di_tempo_ini_id
         self.di_objetivos_id     = di_objetivos_id
+        self.di_entregas_id      = di_entregas_id
+
+
+class ft_cadeia_valor(db.Model):
+
+    __tablename__ = 'ft_cadeia_valor'
+
+    ft_cadeia_valor_id    = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    cadeia_valor_id       = db.Column(db.String)
+    nome                  = db.Column(db.String)
+    di_tempo_ini_id       = db.Column(db.Integer)
+    di_tempo_fim_id       = db.Column(db.Integer)
+    di_planos_entregas_id = db.Column(db.Integer)
+    di_processos_id       = db.Column(db.Integer) 
+    di_unidades_id        = db.Column(db.Integer)
+
+    def __init__(self,
+                 cadeia_valor_id,
+                 nome,
+                 di_tempo_ini_id,
+                 di_tempo_fim_id,
+                 di_planos_entregas_id,
+                 di_processos_id,
+                 di_unidades_id):
+        
+        self.cadeia_valor_id       = cadeia_valor_id
+        self.nome                  = nome
+        self.di_tempo_ini_id       = di_tempo_ini_id
+        self.di_tempo_fim_id       = di_tempo_fim_id
+        self.di_planos_entregas_id = di_planos_entregas_id
+        self.di_processos_id       = di_processos_id
+        self.di_unidades_id        = di_unidades_id
+
+class ft_processos(db.Model):
+
+    __tablename__ = 'ft_processos'
+
+    ft_processos_id  = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    di_processos_id   = db.Column(db.Integer)
+    di_cadeia_valor_id = db.Column(db.Integer)
+    di_unidades_id      = db.Column(db.Integer)
+    di_entregas_id      = db.Column(db.Integer)
+
+    def __init__(self,
+                 di_entregas_id,
+                 di_unidades_id,
+                 di_cadeia_valor_id,
+                 di_processos_id):
+        
+        self.di_entregas_id      = di_entregas_id
+        self.di_unidades_id      = di_unidades_id
+        self.di_cadeia_valor_id  = di_cadeia_valor_id
+        self.di_processos_id     = di_processos_id
+
+class ft_objetivos(db.Model):
+
+    __tablename__ = 'ft_objetivos'
+
+    ft_objetivos_id  = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    di_objetivos_id   = db.Column(db.Integer)
+    di_planejamentos_id = db.Column(db.Integer)
+    di_unidades_id      = db.Column(db.Integer)
+    di_entregas_id      = db.Column(db.Integer)
+
+    def __init__(self,
+                 di_entregas_id,
+                 di_unidades_id,
+                 di_planejamentos_id,
+                 di_objetivos_id):
+        
+        self.di_entregas_id      = di_entregas_id
+        self.di_unidades_id      = di_unidades_id
+        self.di_planejamentos_id = di_planejamentos_id
+        self.di_objetivos_id     = di_objetivos_id        
+
 
 
 # Tabelas de trabalho

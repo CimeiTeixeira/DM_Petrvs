@@ -14,12 +14,11 @@
 # core/views.py
 
 from flask import render_template, Blueprint, url_for, flash, redirect, request
-from project import db, app
+from project import db
 
 from project.models import tr_entregas_grupos
 from project.core.forms import GrupoForm_1, GrupoForm_2
 
-from datetime import datetime as dt
 
 
 core = Blueprint("core",__name__)

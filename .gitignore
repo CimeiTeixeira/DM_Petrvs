@@ -11,3 +11,4 @@
 /docker-compose.yaml
 /docker-compose_sem_superset.yaml
 /readme copy.md
+/migrations/

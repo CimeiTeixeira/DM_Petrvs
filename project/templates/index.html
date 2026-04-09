@@ -13,12 +13,6 @@
       {% include "card_menu.html" %}
     {% endwith %}
 
-  </div>
-</div>
-
-<div class="row mt-2">
-  <div class="d-flex justify-content-center  flex-wrap">
-
     {% with 
       icon="fa-database", 
       title="Gera Dimensões",
@@ -29,27 +23,61 @@
     {% endwith %}
 
   </div>
+</div>
+
+<div class="row mt-2">
+  <div class="d-flex justify-content-center  flex-wrap">
+
+    
+
+  </div>
 </div>  
 
 <div class="row mt-2">
   <div class="d-flex justify-content-center  flex-wrap">
 
-    {#
-    {% with 
-      icon="fa-snowflake", 
-      title="Gera ft_entregas",
-      description="Gera snowflake da fato ft_entregas.",
-      link=url_for("dim_fat.gera_fatos",ft="ft_entregas")
-    %}
-      {% include "card_menu.html" %}
-    {% endwith %}
-    #}
 
     {% with 
       icon="fa-snowflake", 
       title="Gera ft_desempenho",
       description="Gera snowflake da fato ft_desempenho.",
       link=url_for("dim_fat.gera_fatos",ft="ft_desempenho")
+    %}
+      {% include "card_menu.html" %}
+    {% endwith %}
+
+    {% with 
+      icon="fa-snowflake", 
+      title="Gera ft_planejamento",
+      description="Gera snowflake da fato ft_planejamento.",
+      link=url_for("dim_fat.gera_fatos",ft="ft_planejamento")
+    %}
+      {% include "card_menu.html" %}
+    {% endwith %}
+
+    {% with 
+      icon="fa-snowflake", 
+      title="Gera ft_cadeia_valor",
+      description="Gera snowflake da fato ft_cadeia_valor.",
+      link=url_for("dim_fat.gera_fatos",ft="ft_cadeia_valor")
+    %}
+      {% include "card_menu.html" %}
+    {% endwith %}
+
+    {% with 
+      icon="fa-snowflake", 
+      title="Gera ft_processos",
+      description="Gera snowflake da fato ft_processos.",
+      link=url_for("dim_fat.gera_fatos",ft="ft_processos")
+    %}
+      {% include "card_menu.html" %}
+    {% endwith %}
+
+    {% with 
+      icon="fa-snowflake", 
+      title="Gera ft_objetivos",
+      description="Gera snowflake da fato ft_objetivos.",
+      link=url_for("dim_fat.gera_fatos",ft="ft_objetivos")
     %}
       {% include "card_menu.html" %}
     {% endwith %}

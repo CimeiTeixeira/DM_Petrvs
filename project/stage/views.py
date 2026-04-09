@@ -13,16 +13,13 @@
 
 # stage/views.py
 
-from flask import render_template,url_for,flash, redirect,request,Blueprint,abort
-from sqlalchemy import func, distinct, and_, or_
-from sqlalchemy.sql import label
-from project import db, app
+from flask import render_template,flash, Blueprint
+from project import db
 
 import os
 import re
 from datetime import datetime as dt
 import time
-from threading import Thread
 
 from project.models import tr_entregas_grupos
 
@@ -223,10 +220,22 @@ def consultaPetrvs(**entrada):
                       planejamentos_objetivos.sequencia,\
                       planejamentos_objetivos.fundamentacao,\
                       planejamentos_objetivos.nome,\
-                      eixos_tematicos.nome AS eixo_tematico_nome\
+                      planejamentos_objetivos.objetivo_pai_id,\
+                      planejamentos_objetivos.objetivo_superior_id,\
+                      eixos_tematicos.nome AS eixo_tematico_nome, \
+                      planos_entregas_entregas_objetivos.entrega_id \
                 FROM planejamentos_objetivos \
                 LEFT OUTER JOIN eixos_tematicos ON eixos_tematicos.id = planejamentos_objetivos.eixo_tematico_id \
+                LEFT OUTER JOIN planos_entregas_entregas_objetivos ON planos_entregas_entregas_objetivos.planejamento_objetivo_id = planejamentos_objetivos.id \
                 WHERE planejamentos_objetivos.deleted_at IS NULL"
+        
+    elif entrada['tabela'] == 'st_objetivos_entregas':
+
+        sql = "SELECT planos_entregas_entregas_objetivos.id,\
+                      planos_entregas_entregas_objetivos.planejamento_objetivo_id,\
+                      planos_entregas_entregas_objetivos.entrega_id\
+                FROM planos_entregas_entregas_objetivos \
+                WHERE planos_entregas_entregas_objetivos.deleted_at IS NULL"    
         
     elif entrada['tabela'] == 'st_planejamentos':
 
@@ -242,6 +251,38 @@ def consultaPetrvs(**entrada):
                 FROM planejamentos \
                 LEFT OUTER JOIN entidades ON entidades.id = planejamentos.entidade_id \
                 WHERE planejamentos.deleted_at IS NULL"    
+        
+    elif entrada['tabela'] == 'st_processos':
+
+        sql = "SELECT cadeias_valores_processos.id,\
+                      cadeias_valores_processos.nome,\
+                      cadeias_valores_processos.sequencia,\
+                      cadeias_valores_processos.cadeia_valor_id,\
+                      cadeias_valores_processos.processo_pai_id,\
+                      planos_entregas_entregas_processos.entrega_id \
+                FROM cadeias_valores_processos \
+                LEFT OUTER JOIN planos_entregas_entregas_processos ON planos_entregas_entregas_processos.cadeia_processo_id = cadeias_valores_processos.id \
+                WHERE cadeias_valores_processos.deleted_at IS NULL"    
+
+        
+    elif entrada['tabela'] == 'st_cadeia_valor':
+
+        sql = "SELECT cadeias_valores.id,\
+                      cadeias_valores.nome,\
+                      cadeias_valores.entidade_id,\
+                      cadeias_valores.unidade_id,\
+                      cadeias_valores.data_inicio,\
+                      cadeias_valores.data_fim \
+                FROM cadeias_valores \
+                WHERE cadeias_valores.deleted_at IS NULL"   
+
+    elif entrada['tabela'] == 'st_processos_entregas':
+
+        sql = "SELECT planos_entregas_entregas_processos.id,\
+                      planos_entregas_entregas_processos.cadeia_processo_id,\
+                      planos_entregas_entregas_processos.entrega_id \
+                FROM planos_entregas_entregas_processos \
+                WHERE planos_entregas_entregas_processos.deleted_at IS NULL"      
     
     else:
         flash('TIPO INVÁLIDO','erro')
@@ -269,6 +310,7 @@ def consultaPetrvs(**entrada):
 def carrega_stage():
 
     ## fazer a carga de st_unidades via pandas
+    LOGGER.info(f'Início carga stage. Banco: {os.environ.get("PETRVS_DB_DATABASE")}.')
 
         # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
     dados = consultaPetrvs(tabela = 'st_unidades')
@@ -480,6 +522,20 @@ def carrega_stage():
 
     ## *********
 
+    ## fazer a carga de st_objetivos_entregas via pandas
+
+        # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
+    dados = consultaPetrvs(tabela = 'st_objetivos_entregas')
+
+        # Trata os dados, se necessário
+    
+        # Joga os dados do dataframe na tabela de stage
+    dados.to_sql(name='st_objetivos_entregas', con=db.engine, if_exists='replace', index=False)
+
+    LOGGER.info('Tabela st_objetivos_entregas carregada com sucesso.')
+
+    ## *********
+
     ## fazer a carga de st_planejamentos via pandas
 
         # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
@@ -493,6 +549,49 @@ def carrega_stage():
     LOGGER.info('Tabela st_planejamentos carregada com sucesso.')
 
     ## *********
+
+     ## fazer a carga de st_cadeia_valor via pandas
+
+        # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
+    dados = consultaPetrvs(tabela = 'st_cadeia_valor')
+
+        # Trata os dados, se necessário
+    
+        # Joga os dados do dataframe na tabela de stage
+    dados.to_sql(name='st_cadeia_valor', con=db.engine, if_exists='replace', index=False)
+
+    LOGGER.info('Tabela st_cadeia_valor carregada com sucesso.')
+
+    ## *********
+
+    ## fazer a carga de st_processos via pandas
+
+        # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
+    dados = consultaPetrvs(tabela = 'st_processos')
+
+        # Trata os dados, se necessário
+    
+        # Joga os dados do dataframe na tabela de stage
+    dados.to_sql(name='st_processos', con=db.engine, if_exists='replace', index=False)
+
+    LOGGER.info('Tabela st_processos carregada com sucesso.')
+
+    ## *********
+
+    ## fazer a carga de st_processos_entregas via pandas
+
+        # Traz o dataframe com os dados obtidos do sql no banco do Petrvs
+    dados = consultaPetrvs(tabela = 'st_processos_entregas')
+
+        # Trata os dados, se necessário
+    
+        # Joga os dados do dataframe na tabela de stage
+    dados.to_sql(name='st_processos_entregas', con=db.engine, if_exists='replace', index=False)
+
+    LOGGER.info('Tabela st_processos_entregas carregada com sucesso.')
+
+    ## *********
+
 
     return
 

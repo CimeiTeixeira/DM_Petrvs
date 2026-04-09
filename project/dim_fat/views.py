@@ -13,25 +13,21 @@
 
 # dim_fat/views.py
 
-from flask import render_template, url_for, flash, redirect,request,Blueprint,abort
-from sqlalchemy import func, distinct, and_, or_, cast, Date
+from flask import render_template, flash, Blueprint
+from sqlalchemy import cast, Date
 from sqlalchemy.sql import label
 from sqlalchemy.orm import aliased
 from project import db, app
-from project.models import di_objetivos, di_planejamentos, st_objetivos, st_planejamentos,\
+from project.models import di_cadeia_valor, di_objetivos, di_planejamentos, di_processos, ft_objetivos, ft_processos, st_cadeia_valor, st_objetivos, st_planejamentos, st_processos, st_processos_entregas,\
                            st_unidades, st_usuarios, st_planos_entregas, st_planos_trabalho,\
-                           st_planos_trabalhos_entregas, st_entregas, st_avaliacoes, st_trabalhos,\
+                           st_entregas, st_avaliacoes, st_trabalhos,st_objetivos_entregas,\
                            di_tempo, di_unidades, di_usuarios, di_planos_entregas, di_planos_trabalho,\
-                           di_avaliacoes, di_trabalhos, di_entregas, ft_planejamento, ft_desempenho
+                           di_avaliacoes, di_trabalhos, di_entregas, ft_planejamento, ft_desempenho, ft_cadeia_valor
 
-from project.dim_fat.forms import FatoForm
 import os
-import datetime
 from datetime import datetime as dt, date, timedelta
 import time
 
-import pymysql
-import pandas as pd
 import logging
 from threading import Thread
 
@@ -54,6 +50,7 @@ def populando_di_tempo(data_ini: date, data_fim: date):
     db.session.query(di_tempo).delete()
     db.session.commit()
     LOGGER.info(f'...')
+    LOGGER.info(f'Início da carga de dimensões. Banco: {os.environ.get("PETRVS_DB_DATABASE")}.')
     LOGGER.info(f'Dimensão di_tempo esvaziada.')
 
     # Loop para preencher a tabela di_tempo
@@ -170,6 +167,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_unidades     
     ler_st_unidades = st_unidades.query.all()
+    LOGGER.info(f'Stage st_unidades com {len(ler_st_unidades)} registros.')
 
         # Popula a di_unidades  
     for unidade in ler_st_unidades:
@@ -203,6 +201,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_usuarios
     ler_st_usuarios = st_usuarios.query.all()
+    LOGGER.info(f'Stage st_usuarios com {len(ler_st_usuarios)} registros.')
     
         # Popula a di_usuarios
     for usuario in ler_st_usuarios:
@@ -234,6 +233,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_planos_entregas
     ler_st_planos_entregas = st_planos_entregas.query.all()
+    LOGGER.info(f'Stage st_planos_entregas com {len(ler_st_planos_entregas)} registros.')
 
         # Popula a di_planos_entregas
     for plano_entrega in ler_st_planos_entregas:
@@ -243,7 +243,13 @@ def carga_dimensoes():
                                                 data_fim          = plano_entrega.data_fim,
                                                 data_arquivamento = plano_entrega.data_arquivamento,
                                                 nome              = plano_entrega.nome,
-                                                status            = plano_entrega.status)
+                                                status            = plano_entrega.status,
+                                                planejamento_id   = plano_entrega.planejamento_id,
+                                                cadeia_valor_id   = plano_entrega.cadeia_valor_id,
+                                                unidade_id        = plano_entrega.unidade_id,
+                                                programa_id       = plano_entrega.programa_id,
+                                                avaliacao_id      = plano_entrega.avaliacao_id,
+                                                okr_id            = plano_entrega.okr_id)
         
         db.session.add(novo_plano_entrega)
     db.session.commit()
@@ -258,6 +264,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_planos_trabalho
     ler_st_planos_trabalho = st_planos_trabalho.query.all()
+    LOGGER.info(f'Stage st_planos_trabalho com {len(ler_st_planos_trabalho)} registros.')
 
         # Popula a di_planos_trabalho
     for plano_trabalho in ler_st_planos_trabalho:
@@ -282,6 +289,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_avaliacoes
     ler_st_avaliacoes = st_avaliacoes.query.all()
+    LOGGER.info(f'Stage st_avaliacoes com {len(ler_st_avaliacoes)} registros.')
 
         # Popula a di_avaliacoes
     for avaliacao in ler_st_avaliacoes:
@@ -308,7 +316,7 @@ def carga_dimensoes():
     db.session.commit()
     LOGGER.info(f'Dimensão di_avaliacoes preenchida.')
 
-        # Criando di_trabalhos
+    # Criando di_trabalhos
 
         # Limpa tabela di_trabalhos
     db.session.query(di_trabalhos).delete()
@@ -317,6 +325,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_trabalhos
     ler_st_trabalhos = st_trabalhos.query.all()
+    LOGGER.info(f'Stage st_trabalhos com {len(ler_st_trabalhos)} registros.')
 
         # Popula a di_trabalhos
     for trabalho in ler_st_trabalhos: 
@@ -341,7 +350,7 @@ def carga_dimensoes():
     db.session.commit()
     LOGGER.info(f'Dimensão di_trabalhos preenchida.')
 
-        # Criando di_entregas
+    # Criando di_entregas
 
         # Limpa tabela di_entregas
     db.session.query(di_entregas).delete()
@@ -350,6 +359,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_entregas
     ler_st_entregas = st_entregas.query.all()
+    LOGGER.info(f'Stage st_entregas com {len(ler_st_entregas)} registros.')
 
         # Popula a di_entregas
     for entrega in ler_st_entregas: 
@@ -379,7 +389,7 @@ def carga_dimensoes():
     db.session.commit()
     LOGGER.info(f'Dimensão di_entregas preenchida.')
 
-        # Criando a di_objetivos
+    # Criando a di_objetivos
 
         # Limpa tabela di_objetivos
     db.session.query(di_objetivos).delete()
@@ -388,21 +398,25 @@ def carga_dimensoes():
 
         # Lê os dados da st_planos_entregas
     ler_st_objetivos = st_objetivos.query.all()
+    LOGGER.info(f'Stage st_objetivos com {len(ler_st_objetivos)} registros.')
 
         # Popula a di_objetivos
     for objetivo in ler_st_objetivos:
         novo_objetivo = di_objetivos(id                 = objetivo.id,
-                                     planejamento_id     = objetivo.planejamento_id,
+                                     planejamento_id    = objetivo.planejamento_id,
                                      sequencia          = objetivo.sequencia,
                                      fundamentacao      = objetivo.fundamentacao,
                                      nome               = objetivo.nome,
-                                     eixo_tematico_nome = objetivo.eixo_tematico_nome)
+                                     eixo_tematico_nome = objetivo.eixo_tematico_nome,
+                                     entrega_id         = objetivo.entrega_id,
+                                     objetivo_pai_id    = objetivo.objetivo_pai_id,
+                                     objetivo_superior_id = objetivo.objetivo_superior_id)
         
         db.session.add(novo_objetivo)
     db.session.commit()
     LOGGER.info(f'Dimensão di_objetivos preenchida.')
 
-        # Criando a di_planejamentos
+    # Criando a di_planejamentos
 
         # Limpa tabela di_planejamentos
     db.session.query(di_planejamentos).delete()
@@ -411,6 +425,7 @@ def carga_dimensoes():
 
         # Lê os dados da st_planos_entregas
     ler_st_planejamentos = st_planejamentos.query.all()
+    LOGGER.info(f'Stage st_planejamentos com {len(ler_st_planejamentos)} registros.')
 
         # Popula a di_planejamentos
     for planejamento in ler_st_planejamentos:
@@ -428,546 +443,519 @@ def carga_dimensoes():
     db.session.commit()
     LOGGER.info(f'Dimensão di_planejamentos preenchida.')    
 
+    # Criando a di_processos
 
-################################
-# Função para criar a ft_entregas
-###############################
+        # Limpa tabela di_processos
+    db.session.query(di_processos).delete()
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_processos esvaziada.')
 
-# def carga_ft_entregas(*args):
-#     """ 
-#     Preenche a tabela fato ft_entregas.
-#     """
-#     with app.app_context():
+        # Lê os dados da st_processos
+    ler_st_processos = st_processos.query.all()
+    LOGGER.info(f'Stage st_processos com {len(ler_st_processos)} registros.')
+
+        # Popula a di_processos
+    for processo in ler_st_processos:
+        novo_processo = di_processos(id              = processo.id,
+                                     nome            = processo.nome,
+                                     sequencia       = processo.sequencia,
+                                     cadeia_valor_id = processo.cadeia_valor_id,
+                                     processo_pai_id = processo.processo_pai_id,
+                                     entrega_id      = processo.entrega_id)
         
-#         start_time = time.perf_counter()
+        db.session.add(novo_processo)
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_processos preenchida.')  
 
+    # Criando a di_cadeia_valor
+
+        # Limpa tabela di_cadeia_valor
+    db.session.query(di_cadeia_valor).delete()
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_cadeia_valor esvaziada.')
+
+        # Lê os dados da st_cadeia_valor
+    ler_st_cadeia_valor = st_cadeia_valor.query.all()
+    LOGGER.info(f'Stage st_cadeia_valor com {len(ler_st_cadeia_valor)} registros.')
+
+        # Popula a di_cadeia_valor
+    for cadeia in ler_st_cadeia_valor:
+        nova_cadeia = di_cadeia_valor(id          = cadeia.id,
+                                      nome        = cadeia.nome,
+                                      entidade_id = cadeia.entidade_id,
+                                      unidade_id  = cadeia.unidade_id,
+                                      data_inicio = cadeia.data_inicio,
+                                      data_fim    = cadeia.data_fim)
         
-#         if 'di_tempo' in args:
+        db.session.add(nova_cadeia)
+    db.session.commit()
+    LOGGER.info(f'Dimensão di_cadeia_valor preenchida.')  
 
-#             # Limpa tabela ft_entregas
-#             db.session.query(ft_entregas).delete()
-#             db.session.commit()
-#             LOGGER.info(f'...')
-#             LOGGER.info(f'Fato ft_entregas esvaziada.')
+    
+######################################
+# Função para criar a ft_processos
+###################################
 
-#             LOGGER.info(f'Iniciando construção de ft_entregas, já conectanto com di_tempo.')
-
-#             tempo_1 = aliased(di_tempo)
-#             tempo_2 = aliased(di_tempo)
-#             # Junta st_entregas com di_tempo (pegando sk da dimensão)
-#             ft_entregas_tempo = db.session.query(st_entregas.id,
-#                                                  st_entregas.data_inicio,
-#                                                  st_entregas.data_fim,
-#                                                  st_entregas.descricao,
-#                                                  st_entregas.destinatario,
-#                                                  st_entregas.meta,
-#                                                  st_entregas.unidade_sigla,
-#                                                  st_entregas.unidade_nome,
-#                                                  st_entregas.grupo_nome, 
-#                                                  st_entregas.grupo_desc,
-#                                                  label('tempo_ini_id', tempo_1.id),
-#                                                  label('tempo_fim_id', tempo_2.id)) \
-#                                     .join(tempo_1, cast(st_entregas.data_inicio, Date) == cast(tempo_1.db_data, Date)) \
-#                                     .join(tempo_2, cast(st_entregas.data_fim, Date) == cast (tempo_2.db_data, Date)) \
-#                                     .all()
-            
-#             LOGGER.info(f'  ft_entregas com di_tempo: {len(ft_entregas_tempo)} registros.')
-#             for item in ft_entregas_tempo:  # percorre os resultados do join e cria regisrtros na ft_entregas, um a um.
-#                 ## Aqui ft_entregas é criada, pois recebe dados pela primeira vez
-#                 nova_ft_entrega = ft_entregas(di_unidades_id        = -1,
-#                                               di_usuarios_id        = -1,
-#                                               di_planos_entregas_id = -1,
-#                                               di_planos_trabalho_id = -1,
-#                                               di_avaliacao_id       = -1,
-#                                               di_trabalhos_id       = -1,
-#                                               di_tempo_ini_id       = item.tempo_ini_id,
-#                                               di_tempo_fim_id       = item.tempo_fim_id,
-#                                               data_inicio           = item.data_inicio,
-#                                               data_fim              = item.data_fim,
-#                                               descricao             = item.descricao,
-#                                               destinatario          = item.destinatario,
-#                                               meta                  = item.meta,
-#                                               entrega_id            = item.id,
-#                                               unidade_sigla         = item.unidade_sigla,
-#                                               unidade_nome          = item.unidade_nome,
-#                                               grupo_nome            = item.grupo_nome,
-#                                               grupo_desc            = item.grupo_desc)
-                
-#                 db.session.add(nova_ft_entrega)  
-#             db.session.commit()
-#             LOGGER.info(f'  ft_entregas criada e conectada com di_tempo.')
-
-#         if 'di_planos_entregas' in args:
-#             LOGGER.info(f'Iniciando ligação da ft_entregas com di_planos_entregas.')   
-#             # Join da ft_entregas com di_planos_entregas, pegando sk da dimensão
-#             ft_entregas_pe = db.session.query(ft_entregas.entrega_id,
-#                                               ft_entregas.di_tempo_ini_id,
-#                                               ft_entregas.di_tempo_fim_id,
-#                                               di_planos_entregas.di_planos_entregas_id,
-#                                               ft_entregas.data_inicio,
-#                                               ft_entregas.data_fim,
-#                                               ft_entregas.descricao,
-#                                               ft_entregas.destinatario,
-#                                               ft_entregas.meta,
-#                                               ft_entregas.unidade_sigla,
-#                                               ft_entregas.unidade_nome,
-#                                               ft_entregas.grupo_nome, 
-#                                               ft_entregas.grupo_desc)\
-#                                     .join(st_entregas, ft_entregas.entrega_id == st_entregas.id)\
-#                                     .outerjoin(di_planos_entregas, st_entregas.plano_entrega_id == di_planos_entregas.id)\
-#                                     .all()
-#             LOGGER.info(f'  ft_entregas com di_planos_entregas: {len(ft_entregas_pe)} registros. Não admitindo entregas órfãs')
-#             # Limpa tabela ft_entregas
-#             db.session.query(ft_entregas).delete()
-#             db.session.commit()
-
-#             for item in ft_entregas_pe:
-#                 if item.di_planos_entregas_id != None:  # Só insere se houver plano de entrega (não admitindo entregas órfãs)
-#                     nova_ft_entrega = ft_entregas(di_unidades_id        = -1,
-#                                                   di_usuarios_id        = -1,
-#                                                   di_planos_trabalho_id = -1,
-#                                                   di_avaliacao_id       = -1,
-#                                                   di_trabalhos_id       = -1,
-#                                                   di_planos_entregas_id = item.di_planos_entregas_id,
-#                                                   di_tempo_ini_id       = item.di_tempo_ini_id,
-#                                                   di_tempo_fim_id       = item.di_tempo_fim_id,
-#                                                   data_inicio           = item.data_inicio,
-#                                                   data_fim              = item.data_fim,
-#                                                   descricao             = item.descricao,
-#                                                   destinatario          = item.destinatario,
-#                                                   meta                  = item.meta,
-#                                                   entrega_id            = item.entrega_id,
-#                                                   unidade_sigla         = item.unidade_sigla,
-#                                                   unidade_nome          = item.unidade_nome,
-#                                                   grupo_nome            = item.grupo_nome,
-#                                                   grupo_desc            = item.grupo_desc)
-            
-#                     db.session.add(nova_ft_entrega)
-#             db.session.commit()
-#             LOGGER.info(f'  ft_entregas conectada com di_planos_entregas.')
-
-
-#         if 'di_unidades_e_di_usuarios' in args:
-#             LOGGER.info(f'Iniciando ligação da ft_entregas com di_unidades e di_usuarios.')
-#             # Juntando entregas com usuarios e unidades (pegando chaves substitutas)
-#             entregas_usu_unid = db.session.query(ft_entregas.entrega_id,
-#                                                  di_usuarios.di_usuarios_id,
-#                                                  di_unidades.di_unidades_id,
-#                                                  ft_entregas.di_tempo_ini_id,
-#                                                  ft_entregas.di_tempo_fim_id,
-#                                                  ft_entregas.di_planos_entregas_id,
-#                                                  ft_entregas.data_inicio,
-#                                                  ft_entregas.data_fim,
-#                                                  ft_entregas.descricao,
-#                                                  ft_entregas.destinatario,
-#                                                  ft_entregas.meta,
-#                                                  ft_entregas.unidade_sigla,
-#                                                  ft_entregas.unidade_nome,
-#                                                  ft_entregas.grupo_nome, 
-#                                                  ft_entregas.grupo_desc)\
-#                                 .outerjoin(st_planos_trabalhos_entregas, ft_entregas.entrega_id == st_planos_trabalhos_entregas.plano_entrega_entrega_id)\
-#                                 .outerjoin(st_planos_trabalho, st_planos_trabalhos_entregas.plano_trabalho_id == st_planos_trabalho.id)\
-#                                 .outerjoin(di_usuarios, st_planos_trabalho.usuario_id == di_usuarios.id)\
-#                                 .outerjoin(di_unidades, st_planos_trabalho.unidade_id == di_unidades.id)\
-#                                 .all()
-#             LOGGER.info(f'  ft_entregas com di_unidades e di_usuarios: {len(entregas_usu_unid)} registros.')
-#             # Limpa tabela ft_entregas
-#             db.session.query(ft_entregas).delete()
-#             db.session.commit()
-
-#             for item in entregas_usu_unid:  
-#                 if item.di_unidades_id is None:
-#                     un_sk = -1
-#                 else:   
-#                     un_sk = item.di_unidades_id
-
-#                 if item.di_usuarios_id is None:
-#                     us_sk = -1
-#                 else:   
-#                     us_sk = item.di_usuarios_id 
-
-#                 nova_ft_entrega = ft_entregas(di_planos_trabalho_id = -1,
-#                                               di_avaliacao_id       = -1,
-#                                               di_trabalhos_id       = -1,
-#                                               di_unidades_id        = un_sk,
-#                                               di_usuarios_id        = us_sk,
-#                                               di_planos_entregas_id = item.di_planos_entregas_id,
-#                                               di_tempo_ini_id       = item.di_tempo_ini_id,
-#                                               di_tempo_fim_id       = item.di_tempo_fim_id,
-#                                               data_inicio           = item.data_inicio,
-#                                               data_fim              = item.data_fim,
-#                                               descricao             = item.descricao,
-#                                               destinatario          = item.destinatario,
-#                                               meta                  = item.meta,
-#                                               entrega_id            = item.entrega_id,
-#                                               unidade_sigla         = item.unidade_sigla,
-#                                               unidade_nome          = item.unidade_nome,
-#                                               grupo_nome            = item.grupo_nome,
-#                                               grupo_desc            = item.grupo_desc)
-            
-#                 db.session.add(nova_ft_entrega)  
-#             db.session.commit()
-#             LOGGER.info(f'  ft_entregas conectada com com di_unidades e di_usuarios.')
-
-#         if 'di_planos_trabalho' in args:
-#             LOGGER.info(f'Iniciando ligação da ft_entregas com di_planos_trabalho.')
-#             # Limpa tabela tr_ft_entregas
-#             db.session.query(tr_ft_entregas).delete()
-#             db.session.commit()
-#             # Criar ft_entregas provisória (tr_ft_entregas)
-#             le_ft_entregas = db.session.query(ft_entregas).all()
-#             for entrega in le_ft_entregas:
-#                 nova_tr_ft_entregas = tr_ft_entregas( ft_entregas_id        = entrega.ft_entregas_id,
-#                                                       di_unidades_id        = entrega.di_unidades_id,
-#                                                       di_usuarios_id        = entrega.di_usuarios_id,
-#                                                       di_planos_entregas_id = entrega.di_planos_entregas_id,
-#                                                       di_planos_trabalho_id = entrega.di_planos_trabalho_id,
-#                                                       di_avaliacao_id       = entrega.di_avaliacao_id,
-#                                                       di_trabalhos_id       = entrega.di_trabalhos_id,
-#                                                       di_tempo_ini_id       = entrega.di_tempo_ini_id,
-#                                                       di_tempo_fim_id       = entrega.di_tempo_fim_id,
-#                                                       data_inicio           = entrega.data_inicio,
-#                                                       data_fim              = entrega.data_fim,
-#                                                       descricao             = entrega.descricao,
-#                                                       destinatario          = entrega.destinatario,
-#                                                       meta                  = entrega.meta,
-#                                                       entrega_id            = entrega.entrega_id,
-#                                                       unidade_sigla         = entrega.unidade_sigla,
-#                                                       unidade_nome          = entrega.unidade_nome,
-#                                                       grupo_nome            = entrega.grupo_nome,
-#                                                       grupo_desc            = entrega.grupo_desc)
-#                 db.session.add(nova_tr_ft_entregas)
-#             db.session.commit() 
-
-#             # Limpa tabela ft_entregas
-#             db.session.query(ft_entregas).delete()
-#             db.session.commit()   
-
-#             ultimo_id = 0
-#             tamanho_lote = 200000
-#             lote = 0
-#             registros = 0
-
-#             while True:
-#                 lote += 1
-#                 LOGGER.info(f'  Processando lote {lote} na junção ft_entregas e di_planos_trabalho...')
-#                 # Juntando entregas com planos de trabalho (pegando chaves substitutas)
-#                 ft_entregas_pt = db.session.query(tr_ft_entregas.ft_entregas_id,
-#                                                 tr_ft_entregas.entrega_id,
-#                                                 di_planos_trabalho.di_planos_trabalho_id,
-#                                                 tr_ft_entregas.di_usuarios_id,
-#                                                 tr_ft_entregas.di_unidades_id,
-#                                                 tr_ft_entregas.di_planos_entregas_id,
-#                                                 tr_ft_entregas.di_tempo_ini_id,
-#                                                 tr_ft_entregas.di_tempo_fim_id,
-#                                                 tr_ft_entregas.data_inicio,
-#                                                 tr_ft_entregas.data_fim,
-#                                                 tr_ft_entregas.descricao,
-#                                                 tr_ft_entregas.destinatario,
-#                                                 tr_ft_entregas.meta,
-#                                                 tr_ft_entregas.unidade_sigla,
-#                                                 tr_ft_entregas.unidade_nome,
-#                                                 tr_ft_entregas.grupo_nome, 
-#                                                 tr_ft_entregas.grupo_desc)\
-#                                         .outerjoin(st_planos_trabalhos_entregas, tr_ft_entregas.entrega_id == st_planos_trabalhos_entregas.plano_entrega_entrega_id)\
-#                                         .outerjoin(di_planos_trabalho, st_planos_trabalhos_entregas.plano_trabalho_id == di_planos_trabalho.id)\
-#                                         .filter(tr_ft_entregas.ft_entregas_id > ultimo_id) \
-#                                         .order_by(tr_ft_entregas.ft_entregas_id)\
-#                                         .limit(tamanho_lote)\
-#                                         .all()
-#                 if not ft_entregas_pt:
-#                     break
-                
-#                 for item in ft_entregas_pt:
-
-#                     registros += 1
-
-#                     if item.di_planos_trabalho_id is None:
-#                         pt_sk = -1
-#                     else:   
-#                         pt_sk = item.di_planos_trabalho_id
-                    
-#                     nova_ft_entrega = ft_entregas( di_avaliacao_id       = -1,
-#                                                    di_trabalhos_id       = -1,
-#                                                    di_planos_trabalho_id = pt_sk,
-#                                                    di_unidades_id        = item.di_unidades_id,
-#                                                    di_usuarios_id        = item.di_usuarios_id,
-#                                                    di_planos_entregas_id = item.di_planos_entregas_id,
-#                                                    di_tempo_ini_id       = item.di_tempo_ini_id,
-#                                                    di_tempo_fim_id       = item.di_tempo_fim_id,
-#                                                    data_inicio           = item.data_inicio,
-#                                                    data_fim              = item.data_fim,
-#                                                    descricao             = item.descricao,
-#                                                    destinatario          = item.destinatario,
-#                                                    meta                  = item.meta,
-#                                                    entrega_id            = item.entrega_id,
-#                                                    unidade_sigla         = item.unidade_sigla,
-#                                                    unidade_nome          = item.unidade_nome,
-#                                                    grupo_nome            = item.grupo_nome,
-#                                                    grupo_desc            = item.grupo_desc)
-                
-#                     db.session.add(nova_ft_entrega)
-#                 db.session.commit()
-
-#                 ultimo_id = ft_entregas_pt[-1].ft_entregas_id
-
-#             LOGGER.info(f'  ft_entregas com di_planos_trabalho: Cerca de {registros} registros.')
-#             LOGGER.info(f'ft_entregas conectada com di_planos_trabalho.')
-
-#         if 'di_avaliacoes' in args:
-#             # Juntando entregas com avaliações (pegando chaves substitutas)
-#             LOGGER.info(f'Iniciando ligação da ft_entregas com di_avaliacoes.')
-#             # Limpa tabela tr_ft_entregas
-#             db.session.query(tr_ft_entregas).delete()
-#             db.session.commit()
-
-#             # Carrega ft_entregas provisória (tr_ft_entregas)
-#             ultimo_id = 0
-#             tamanho_lote = 100000
-#             lote = 0
-#             registros = 0
-
-#             while True:
-#                 lote += 1
-#                 LOGGER.info(f'  Lendo ft_entregas em lotes: Lote {lote} ...')
-#                 le_ft_entregas = db.session.query(ft_entregas)\
-#                                            .filter(ft_entregas.ft_entregas_id > ultimo_id) \
-#                                            .order_by(ft_entregas.ft_entregas_id)\
-#                                            .limit(tamanho_lote)\
-#                                            .all()
-#                 if not le_ft_entregas:
-#                     break
-            
-#                 for entrega in le_ft_entregas:
-
-#                     nova_tr_ft_entregas = tr_ft_entregas( ft_entregas_id        = entrega.ft_entregas_id,
-#                                                         di_unidades_id        = entrega.di_unidades_id,
-#                                                         di_usuarios_id        = entrega.di_usuarios_id,
-#                                                         di_planos_entregas_id = entrega.di_planos_entregas_id,
-#                                                         di_planos_trabalho_id = entrega.di_planos_trabalho_id,
-#                                                         di_avaliacao_id       = entrega.di_avaliacao_id,
-#                                                         di_trabalhos_id       = entrega.di_trabalhos_id,
-#                                                         di_tempo_ini_id       = entrega.di_tempo_ini_id,
-#                                                         di_tempo_fim_id       = entrega.di_tempo_fim_id,
-#                                                         data_inicio           = entrega.data_inicio,
-#                                                         data_fim              = entrega.data_fim,
-#                                                         descricao             = entrega.descricao,
-#                                                         destinatario          = entrega.destinatario,
-#                                                         meta                  = entrega.meta,
-#                                                         entrega_id            = entrega.entrega_id,
-#                                                         unidade_sigla         = entrega.unidade_sigla,
-#                                                         unidade_nome          = entrega.unidade_nome,
-#                                                         grupo_nome            = entrega.grupo_nome,
-#                                                         grupo_desc            = entrega.grupo_desc)
-#                     db.session.add(nova_tr_ft_entregas)
-#                 db.session.commit()
-#                 ultimo_id = le_ft_entregas[-1].ft_entregas_id 
-
-#             # Limpa tabela ft_entregas
-#             db.session.query(ft_entregas).delete()
-#             db.session.commit()   
-
-#             ultimo_id = 0
-#             tamanho_lote = 200000
-#             lote = 0
-
-#             while True:
-#                 lote += 1
-#                 LOGGER.info(f'  Processando lote {lote} na junção ft_entregas e di_avaliacoes...')
-#                 ft_entregas_aval = db.session.query(tr_ft_entregas.ft_entregas_id,
-#                                                     tr_ft_entregas.entrega_id,
-#                                                     di_avaliacoes.di_avaliacao_id,
-#                                                     tr_ft_entregas.di_usuarios_id,
-#                                                     tr_ft_entregas.di_unidades_id,
-#                                                     tr_ft_entregas.di_planos_entregas_id,
-#                                                     tr_ft_entregas.di_planos_trabalho_id,
-#                                                     tr_ft_entregas.di_tempo_ini_id,
-#                                                     tr_ft_entregas.di_tempo_fim_id,
-#                                                     tr_ft_entregas.data_inicio,
-#                                                     tr_ft_entregas.data_fim,
-#                                                     tr_ft_entregas.descricao,
-#                                                     tr_ft_entregas.destinatario,
-#                                                     tr_ft_entregas.meta,
-#                                                     tr_ft_entregas.unidade_sigla,
-#                                                     tr_ft_entregas.unidade_nome,
-#                                                     tr_ft_entregas.grupo_nome, 
-#                                                     tr_ft_entregas.grupo_desc)\
-#                                             .join(st_entregas, tr_ft_entregas.entrega_id == st_entregas.id)\
-#                                             .outerjoin(di_avaliacoes, st_entregas.plano_entrega_id == di_avaliacoes.plano_entrega_id)\
-#                                             .filter(tr_ft_entregas.ft_entregas_id > ultimo_id) \
-#                                             .order_by(tr_ft_entregas.ft_entregas_id)\
-#                                             .limit(tamanho_lote)\
-#                                             .all()
-            
-#                 if not ft_entregas_aval:
-#                     break
-
-#                 for item in ft_entregas_aval:
-
-#                     registros += 1
-
-#                     if item.di_avaliacao_id is None:
-#                         av_sk = -1
-#                     else:   
-#                         av_sk = item.di_avaliacao_id
-                    
-#                     nova_ft_entrega = ft_entregas(di_trabalhos_id       = -1,
-#                                                 di_avaliacao_id       = av_sk,
-#                                                 di_unidades_id        = item.di_unidades_id,
-#                                                 di_usuarios_id        = item.di_usuarios_id,
-#                                                 di_planos_entregas_id = item.di_planos_entregas_id,
-#                                                 di_planos_trabalho_id = item.di_planos_trabalho_id,
-#                                                 di_tempo_ini_id       = item.di_tempo_ini_id,
-#                                                 di_tempo_fim_id       = item.di_tempo_fim_id,
-#                                                 data_inicio           = item.data_inicio,
-#                                                 data_fim              = item.data_fim,
-#                                                 descricao             = item.descricao,
-#                                                 destinatario          = item.destinatario,
-#                                                 meta                  = item.meta,
-#                                                 entrega_id            = item.entrega_id,
-#                                                 unidade_sigla         = item.unidade_sigla,
-#                                                 unidade_nome          = item.unidade_nome,
-#                                                 grupo_nome            = item.grupo_nome, 
-#                                                 grupo_desc            = item.grupo_desc)
-                
-#                     db.session.add(nova_ft_entrega)
-#                 db.session.commit()
-
-#                 ultimo_id = ft_entregas_aval[-1].ft_entregas_id
-
-#             LOGGER.info(f'  ft_entregas com di_avaliacoes: Cerca de {registros} registros.')
-#             LOGGER.info(f'ft_entregas conectada com di_avaliacoes.')
-
-#         if 'di_trabalhos' in args:
-#             # Juntando entregas com trabahos (pegando chaves substitutas)
-#             LOGGER.info(f'Iniciando ligação da ft_entregas com di_trabalhos.')
-#             # Limpa tabela tr_ft_entregas
-#             db.session.query(tr_ft_entregas).delete()
-#             db.session.commit()
-
-#             # Carrega ft_entregas provisória (tr_ft_entregas)
-#             ultimo_id = 0
-#             tamanho_lote = 100000
-#             lote = 0
-#             registros = 0
-            
-#             while True:
-#                 lote += 1
-#                 LOGGER.info(f'  Lendo ft_entregas em lotes: Lote {lote} ...')
-#                 le_ft_entregas = db.session.query(ft_entregas)\
-#                                            .filter(ft_entregas.ft_entregas_id > ultimo_id) \
-#                                             .order_by(ft_entregas.ft_entregas_id)\
-#                                             .limit(tamanho_lote)\
-#                                             .all()
-#                 if not le_ft_entregas:
-#                     break
-
-#                 for entrega in le_ft_entregas:
-
-#                     nova_tr_ft_entregas = tr_ft_entregas( ft_entregas_id        = entrega.ft_entregas_id,
-#                                                         di_unidades_id        = entrega.di_unidades_id,
-#                                                         di_usuarios_id        = entrega.di_usuarios_id,
-#                                                         di_planos_entregas_id = entrega.di_planos_entregas_id,
-#                                                         di_planos_trabalho_id = entrega.di_planos_trabalho_id,
-#                                                         di_avaliacao_id       = entrega.di_avaliacao_id,
-#                                                         di_trabalhos_id       = entrega.di_trabalhos_id,
-#                                                         di_tempo_ini_id       = entrega.di_tempo_ini_id,
-#                                                         di_tempo_fim_id       = entrega.di_tempo_fim_id,
-#                                                         data_inicio           = entrega.data_inicio,
-#                                                         data_fim              = entrega.data_fim,
-#                                                         descricao             = entrega.descricao,
-#                                                         destinatario          = entrega.destinatario,
-#                                                         meta                  = entrega.meta,
-#                                                         entrega_id            = entrega.entrega_id,
-#                                                         unidade_sigla         = entrega.unidade_sigla,
-#                                                         unidade_nome          = entrega.unidade_nome,
-#                                                         grupo_nome            = entrega.grupo_nome,
-#                                                         grupo_desc            = entrega.grupo_desc)
-#                     db.session.add(nova_tr_ft_entregas)
-#                 db.session.commit() 
-#                 ultimo_id = le_ft_entregas[-1].ft_entregas_id
-
-#             # Limpa tabela ft_entregas
-#             db.session.query(ft_entregas).delete()
-#             db.session.commit()   
-
-#             ultimo_id = 0
-#             tamanho_lote = 200000
-#             lote = 0
-
-#             while True:
-#                 lote += 1
-#                 LOGGER.info(f'Processando lote {lote} na junção ft_entregas e di_trabalhos...')
-
-#                 ft_entregas_trab = db.session.query(tr_ft_entregas.ft_entregas_id,
-#                                                     tr_ft_entregas.entrega_id,
-#                                                     di_trabalhos.di_trabalhos_id,
-#                                                     tr_ft_entregas.di_usuarios_id,
-#                                                     tr_ft_entregas.di_unidades_id,
-#                                                     tr_ft_entregas.di_planos_entregas_id,
-#                                                     tr_ft_entregas.di_planos_trabalho_id,
-#                                                     tr_ft_entregas.di_avaliacao_id,
-#                                                     tr_ft_entregas.di_tempo_ini_id,
-#                                                     tr_ft_entregas.di_tempo_fim_id,
-#                                                     tr_ft_entregas.data_inicio,
-#                                                     tr_ft_entregas.data_fim,
-#                                                     tr_ft_entregas.descricao,
-#                                                     tr_ft_entregas.destinatario,
-#                                                     tr_ft_entregas.meta,
-#                                                     tr_ft_entregas.unidade_sigla,
-#                                                     tr_ft_entregas.unidade_nome,
-#                                                     tr_ft_entregas.grupo_nome, 
-#                                                     tr_ft_entregas.grupo_desc)\
-#                                             .outerjoin(di_trabalhos, tr_ft_entregas.entrega_id == di_trabalhos.entrega_id)\
-#                                             .filter(tr_ft_entregas.ft_entregas_id > ultimo_id) \
-#                                             .order_by(tr_ft_entregas.ft_entregas_id)\
-#                                             .limit(tamanho_lote)\
-#                                             .all()
-#                 if not ft_entregas_trab:
-#                     break            
-
-#                 for item in ft_entregas_trab:
-
-#                     registros += 1
-
-#                     if item.di_trabalhos_id is None:
-#                         tr_sk = -1
-#                     else:   
-#                         tr_sk = item.di_trabalhos_id
-                        
-#                     nova_ft_entrega = ft_entregas(di_trabalhos_id       = tr_sk,
-#                                                   di_unidades_id        = item.di_unidades_id,
-#                                                   di_usuarios_id        = item.di_usuarios_id,
-#                                                   di_planos_entregas_id = item.di_planos_entregas_id,
-#                                                   di_planos_trabalho_id = item.di_planos_trabalho_id,
-#                                                   di_avaliacao_id       = item.di_avaliacao_id,
-#                                                   di_tempo_ini_id       = item.di_tempo_ini_id,
-#                                                   di_tempo_fim_id       = item.di_tempo_fim_id,
-#                                                   data_inicio           = item.data_inicio,
-#                                                   data_fim              = item.data_fim,
-#                                                   descricao             = item.descricao,
-#                                                   destinatario          = item.destinatario,
-#                                                   meta                  = item.meta,
-#                                                   entrega_id            = item.entrega_id,
-#                                                   unidade_sigla         = item.unidade_sigla,
-#                                                   unidade_nome          = item.unidade_nome,
-#                                                   grupo_nome            = item.grupo_nome, 
-#                                                   grupo_desc            = item.grupo_desc)
-                
-#                     db.session.add(nova_ft_entrega)
-#                 db.session.commit()
-
-#                 ultimo_id = ft_entregas_trab[-1].ft_entregas_id
-
-#             LOGGER.info(f'ft_entregas conectada com di_trabalhos.')
-
-#         LOGGER.info(f'Fato ft_entregas preenchida.')
-
-#         end_time = time.perf_counter()
+def carga_ft_processos(*args):
+    """ 
+    Preenche a tabela fato ft_processos.
+    """
+    with app.app_context():
         
-#         elapsed_time = (end_time - start_time)/60
-#         LOGGER.info(f'Tempo total de carga da ft_entregas: {elapsed_time:.2f} minutos.')
-#         LOGGER.info(f'...')
+        start_time = time.perf_counter()
+
+        # ft_processos com di_processos
+
+        if 'di_processos' in args:
+            LOGGER.info(f'Iniciando ligação da ft_processos com di_processos.')
+            # Juntando referência a processos (pegando chaves substitutas)
+            processo_proc = db.session.query(di_processos.di_processos_id) \
+                                .all()
+            LOGGER.info(f'  ft_processos com di_processos: {len(processo_proc)} registros.')
+
+            # Limpa tabela ft_planejamento. Ela será recriada a partir da consulta acima
+            db.session.query(ft_planejamento).delete()
+            db.session.commit()
+
+            for item in processo_proc:  
+                if item.di_processos_id is None:
+                    pr_sk = -1
+                else:   
+                    pr_sk = item.di_processos_id
+
+                nova_ft_processos = ft_processos(di_processos_id = pr_sk,
+                                                 di_cadeia_valor_id = -1,
+                                                 di_entregas_id     = -1,
+                                                 di_unidades_id     = -1)
+            
+                db.session.add(nova_ft_processos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_processos conectada com com di_processos.')
+
+        # ft_processos com di_cadeia_valor
+
+        if 'di_cadeia_valor' in args:
+            LOGGER.info(f'Iniciando ligação da ft_processos com di_cadeia_valor.')
+            # Juntando referência a cadeia de valor (pegando chaves substitutas)
+            processo_cadeia = db.session.query(di_cadeia_valor.di_cadeia_valor_id,
+                                               ft_processos.di_entregas_id,
+                                               ft_processos.di_unidades_id,
+                                               ft_processos.di_processos_id) \
+                                .join(di_processos, di_processos.di_processos_id == ft_processos.di_processos_id) \
+                                .outerjoin(di_cadeia_valor, di_cadeia_valor.id == di_processos.cadeia_valor_id)\
+                                .all()
+            LOGGER.info(f'  ft_processos com di_cadeia_valor: {len(processo_cadeia)} registros.')
+
+            # Limpa tabela ft_processos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_processos).delete()
+            db.session.commit()
+
+            for item in processo_cadeia:  
+                if item.di_cadeia_valor_id is None:
+                    cv_sk = -1
+                else:   
+                    cv_sk = item.di_cadeia_valor_id
+
+                nova_ft_processos = ft_processos(di_processos_id    = item.di_processos_id,
+                                                 di_cadeia_valor_id = cv_sk,
+                                                 di_entregas_id     = item.di_entregas_id,
+                                                 di_unidades_id     = item.di_unidades_id)
+            
+                db.session.add(nova_ft_processos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_processos conectada com com di_cadeia_valor.')
+
+        # ft_processos com di_entregas
+
+        if 'di_entregas' in args:
+            LOGGER.info(f'Iniciando ligação da ft_processos com di_entregas.')
+            # Juntando referência a entregas (pegando chaves substitutas)
+            processo_ent = db.session.query(di_entregas.di_entregas_id,
+                                            ft_processos.di_cadeia_valor_id,\
+                                            ft_processos.di_unidades_id,
+                                            ft_processos.di_processos_id) \
+                                .join(di_processos, di_processos.di_processos_id == ft_processos.di_processos_id) \
+                                .outerjoin(st_processos_entregas, st_processos_entregas.cadeia_processo_id == di_processos.id)\
+                                .outerjoin(di_entregas, di_entregas.id == st_processos_entregas.entrega_id) \
+                                .all()
+            LOGGER.info(f'  ft_processos com di_entregas: {len(processo_ent)} registros.')
+
+            # Limpa tabela ft_processos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_processos).delete()
+            db.session.commit()
+
+            for item in processo_ent:  
+                if item.di_entregas_id is None:
+                    en_sk = -1
+                else:   
+                    en_sk = item.di_entregas_id
+
+                nova_ft_processos = ft_processos(di_processos_id    = item.di_processos_id,
+                                                 di_cadeia_valor_id = item.di_cadeia_valor_id,
+                                                 di_unidades_id     = item.di_unidades_id,
+                                                 di_entregas_id     = en_sk)
+            
+                db.session.add(nova_ft_processos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_processos conectada com com di_entregas.')
+
+        # ft_processos com di_unidades relacionadas a entregas
+
+        if 'di_unidades' in args:
+            LOGGER.info(f'Iniciando ligação da ft_processos com di_unidades.')
+            # Juntando referência a unidades (pegando chaves substitutas)
+            processo_unid = db.session.query(di_unidades.di_unidades_id,
+                                             ft_processos.di_cadeia_valor_id,\
+                                             ft_processos.di_entregas_id,
+                                             ft_processos.di_processos_id) \
+                                .outerjoin(di_entregas, di_entregas.di_entregas_id == ft_processos.di_entregas_id) \
+                                .outerjoin(di_unidades, di_unidades.id == di_entregas.unidade_id)\
+                                .all()
+            LOGGER.info(f'  ft_processos com di_unidades: {len(processo_unid)} registros.')
+
+            # Limpa tabela ft_processos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_processos).delete()
+            db.session.commit()
+
+            for item in processo_unid:  
+                if item.di_unidades_id is None:
+                    un_sk = -1
+                else:   
+                    un_sk = item.di_unidades_id
+
+                nova_ft_processos = ft_processos(di_processos_id    = item.di_processos_id,
+                                                 di_cadeia_valor_id = item.di_cadeia_valor_id,
+                                                 di_unidades_id     = un_sk,
+                                                 di_entregas_id     = item.di_entregas_id)
+            
+                db.session.add(nova_ft_processos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_processos conectada com com di_unidades.')
+
+        end_time = time.perf_counter()
+        
+        elapsed_time = (end_time - start_time)/60
+        LOGGER.info(f'Tempo total de carga da ft_processos: {elapsed_time:.2f} minutos.')
+        LOGGER.info(f'...')            
+    
+######################################
+# Função para criar a ft_objetivos
+###################################
+
+def carga_ft_objetivos(*args):
+    """ 
+    Preenche a tabela fato ft_objetivos.
+    """
+    with app.app_context():
+        
+        start_time = time.perf_counter()
+
+        # ft_objetivos com di_objetivos
+
+        if 'di_objetivos' in args:
+            LOGGER.info(f'Iniciando ligação da ft_objetivos com di_objetivos.')
+            # Juntando referência a processos (pegando chaves substitutas)
+            objetivo_obj = db.session.query(di_objetivos.di_objetivos_id) \
+                                .all()
+            LOGGER.info(f'  ft_objetivos com di_objetivos: {len(objetivo_obj)} registros.')
+
+            # Limpa tabela ft_objetivos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_objetivos).delete()
+            db.session.commit()
+
+            for item in objetivo_obj:  
+                if item.di_objetivos_id is None:
+                    ob_sk = -1
+                else:   
+                    ob_sk = item.di_objetivos_id
+
+                nova_ft_objetivos = ft_objetivos(di_objetivos_id     = ob_sk,
+                                                 di_planejamentos_id = -1,
+                                                 di_unidades_id      = -1,
+                                                 di_entregas_id      = -1)
+            
+                db.session.add(nova_ft_objetivos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_objetivos conectada com com di_objetivos.')
+
+        # ft_objetivos com di_planejamentos
+
+        if 'di_planejamentos' in args:
+            LOGGER.info(f'Iniciando ligação da ft_objetivos com di_planejamentos.')
+            # Juntando referência a planejamentos (pegando chaves substitutas)
+            objetivo_pla = db.session.query(di_planejamentos.di_planejamentos_id,
+                                            ft_objetivos.di_objetivos_id,
+                                            ft_objetivos.di_unidades_id,
+                                            ft_objetivos.di_entregas_id) \
+                                .join(di_objetivos, di_objetivos.di_objetivos_id == ft_objetivos.di_objetivos_id) \
+                                .outerjoin(di_planejamentos, di_planejamentos.id == di_objetivos.planejamento_id)\
+                                .all()
+            LOGGER.info(f'  ft_objetivos com di_planejamentos: {len(objetivo_pla)} registros.')
+
+            # Limpa tabela ft_objetivos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_objetivos).delete()
+            db.session.commit()
+
+            for item in objetivo_pla:  
+                if item.di_planejamentos_id is None:
+                    pl_sk = -1
+                else:   
+                    pl_sk = item.di_planejamentos_id
+
+                nova_ft_objetivos = ft_objetivos(di_objetivos_id     = item.di_objetivos_id,
+                                                 di_planejamentos_id = pl_sk,
+                                                 di_unidades_id      = item.di_unidades_id,
+                                                 di_entregas_id      = item.di_entregas_id)
+            
+                db.session.add(nova_ft_objetivos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_objetivos conectada com com di_planejamentos.')
+
+        # ft_objetivos com di_entregas
+
+        if 'di_entregas' in args:
+            LOGGER.info(f'Iniciando ligação da ft_objetivos com di_entregas.')
+            # Juntando referência a entregas (pegando chaves substitutas)
+            objetivo_ent = db.session.query(di_entregas.di_entregas_id,
+                                            ft_objetivos.di_objetivos_id,
+                                            ft_objetivos.di_unidades_id,
+                                            ft_objetivos.di_planejamentos_id) \
+                                .join(di_objetivos, di_objetivos.di_objetivos_id == ft_objetivos.di_objetivos_id) \
+                                .outerjoin(st_objetivos_entregas, st_objetivos_entregas.planejamento_objetivo_id == di_objetivos.id)\
+                                .outerjoin(di_entregas, di_entregas.id == st_objetivos_entregas.entrega_id) \
+                                .all()
+            LOGGER.info(f'  ft_objetivos com di_entregas: {len(objetivo_ent)} registros.')
+
+            # Limpa tabela ft_objetivos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_objetivos).delete()
+            db.session.commit()
+
+            for item in objetivo_ent:  
+                if item.di_entregas_id is None:
+                    en_sk = -1
+                else:   
+                    en_sk = item.di_entregas_id
+
+                nova_ft_objetivos = ft_objetivos(di_objetivos_id    = item.di_objetivos_id,
+                                                 di_planejamentos_id = item.di_planejamentos_id,
+                                                 di_unidades_id     = item.di_unidades_id,
+                                                 di_entregas_id     = en_sk)
+            
+                db.session.add(nova_ft_objetivos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_objetivos conectada com com di_entregas.')
+
+        # ft_objetivos com di_unidades relacionadas a entregas
+
+        if 'di_unidades' in args:
+            LOGGER.info(f'Iniciando ligação da ft_objetivos com di_unidades.')
+            # Juntando referência a unidades (pegando chaves substitutas)
+            objetivo_unid = db.session.query(di_unidades.di_unidades_id,
+                                             ft_objetivos.di_objetivos_id,\
+                                             ft_objetivos.di_entregas_id,
+                                             ft_objetivos.di_planejamentos_id) \
+                                .outerjoin(di_entregas, di_entregas.di_entregas_id == ft_objetivos.di_entregas_id) \
+                                .outerjoin(di_unidades, di_unidades.id == di_entregas.unidade_id)\
+                                .all()
+            LOGGER.info(f'  ft_objetivos com di_unidades: {len(objetivo_unid)} registros.')
+
+            # Limpa tabela ft_objetivos. Ela será recriada a partir da consulta acima
+            db.session.query(ft_objetivos).delete()
+            db.session.commit()
+
+            for item in objetivo_unid:  
+                if item.di_unidades_id is None:
+                    un_sk = -1
+                else:   
+                    un_sk = item.di_unidades_id
+
+                nova_ft_objetivos = ft_objetivos(di_objetivos_id     = item.di_objetivos_id,
+                                                 di_planejamentos_id = item.di_planejamentos_id,
+                                                 di_unidades_id      = un_sk,
+                                                 di_entregas_id      = item.di_entregas_id)
+            
+                db.session.add(nova_ft_objetivos)  
+            db.session.commit()
+            LOGGER.info(f'  ft_objetivos conectada com com di_unidades.')
+
+
+        end_time = time.perf_counter()
+        
+        elapsed_time = (end_time - start_time)/60
+        LOGGER.info(f'Tempo total de carga da ft_objetivos: {elapsed_time:.2f} minutos.')
+        LOGGER.info(f'...')
+
+
+######################################
+# Função para criar a ft_cadeia_valor
+###################################
+
+def carga_ft_cadeia_valor(*args):
+    """ 
+    Preenche a tabela fato ft_cadeia_valor.
+    """
+    with app.app_context():
+        
+        start_time = time.perf_counter()
+
+        if 'di_tempo' in args:
+
+            # Limpa tabela ft_cadeia_valor
+            db.session.query(ft_cadeia_valor).delete()
+            db.session.commit()
+            LOGGER.info(f'...')
+            LOGGER.info(f'Início montagem da ft_cadeia_valor. Banco: {os.environ.get("PETRVS_DB_DATABASE")}.')
+            LOGGER.info(f'Fato ft_cadeia_valor esvaziada.')
+
+            LOGGER.info(f'Iniciando construção de ft_cadeia_valor, já conectanto com di_tempo.')
+
+            # Montando ft_cadeia_valor a partir de st_cadeia_valor e juntando com di_tempo, usando data_inicio e data_fim como referência (pegando sk da dimensão)
+
+            di_tempo_alias = aliased(di_tempo)
+
+            ft_cadeia_valor_tempo = db.session.query(st_cadeia_valor.nome,
+                                                     label('cadeia_valor_id', st_cadeia_valor.id),
+                                                     label('di_tempo_ini_id', di_tempo.id),
+                                                     label('di_tempo_fim_id', di_tempo_alias.id)) \
+                                    .join(di_tempo, cast(st_cadeia_valor.data_inicio, Date) == cast(di_tempo.db_data, Date)) \
+                                    .join(di_tempo_alias, cast(st_cadeia_valor.data_fim, Date) == cast(di_tempo_alias.db_data, Date)) \
+                                    .all()
+            
+            LOGGER.info(f'  ft_cadeia_valor com di_tempo: {len(ft_cadeia_valor_tempo)} registros.')
+            for item in ft_cadeia_valor_tempo:  # percorre os resultados do join e cria regisrtros na ft_cadeia_valor, um a um.
+                ## Aqui ft_cadeia_valor é criada, pois recebe dados pela primeira vez
+                nova_ft_cadeia_valor = ft_cadeia_valor(nome                  = item.nome,
+                                                       cadeia_valor_id       = item.cadeia_valor_id,
+                                                       di_tempo_ini_id       = item.di_tempo_ini_id,
+                                                       di_tempo_fim_id       = item.di_tempo_fim_id,
+                                                       di_processos_id       = -1,
+                                                       di_planos_entregas_id = -1,
+                                                       di_unidades_id        = -1)
+                
+                db.session.add(nova_ft_cadeia_valor)  
+            db.session.commit()
+            LOGGER.info(f'  ft_cadeia_valor criada e conectada com di_tempo.')
+
+
+    # ft_cadeia_valor com di_unidades
+
+        if 'di_unidades' in args:
+            LOGGER.info(f'Iniciando ligação da ft_cadeia_valor com di_unidades.')
+            # Juntando referência a unidades (pegando chaves substitutas)
+            cadeia_valor_unidades = db.session.query(di_unidades.di_unidades_id,
+                                                     ft_cadeia_valor.nome,
+                                                     ft_cadeia_valor.cadeia_valor_id,
+                                                     ft_cadeia_valor.di_tempo_ini_id,
+                                                     ft_cadeia_valor.di_tempo_fim_id) \
+                                .join(st_cadeia_valor, st_cadeia_valor.id == ft_cadeia_valor.cadeia_valor_id) \
+                                .outerjoin(di_unidades, di_unidades.id == st_cadeia_valor.unidade_id) \
+                                .all()
+            LOGGER.info(f'  ft_cadeia_valor com di_unidades: {len(cadeia_valor_unidades)} registros.')
+
+            # Limpa tabela ft_cadeia_valor. Ela será recriada a partir da consulta acima
+            db.session.query(ft_cadeia_valor).delete()
+            db.session.commit()
+
+            for item in cadeia_valor_unidades:  
+                if item.di_unidades_id is None:
+                    un_sk = -1
+                else:   
+                    un_sk = item.di_unidades_id
+
+                nova_ft_cadeia_valor = ft_cadeia_valor(nome                  = item.nome,
+                                                       cadeia_valor_id       = item.cadeia_valor_id,
+                                                       di_tempo_ini_id       = item.di_tempo_ini_id,
+                                                       di_tempo_fim_id       = item.di_tempo_fim_id,
+                                                       di_unidades_id        = un_sk,
+                                                       di_planos_entregas_id = -1,
+                                                       di_processos_id       = -1)
+            
+                db.session.add(nova_ft_cadeia_valor)  
+            db.session.commit()
+            LOGGER.info(f'  ft_cadeia_valor conectada com di_unidades.')
+    
+    # ft_cadeia_valor com di_planos_entregas
+
+        if 'di_planos_entregas' in args:
+            LOGGER.info(f'Iniciando ligação da ft_cadeia_valor com di_planos_entregas.')
+            # Juntando referência a planos de entregas (pegando chaves substitutas)
+            cadeia_valor_pe = db.session.query(di_planos_entregas.di_planos_entregas_id,
+                                               ft_cadeia_valor.nome,
+                                               ft_cadeia_valor.cadeia_valor_id,
+                                               ft_cadeia_valor.di_tempo_ini_id,
+                                               ft_cadeia_valor.di_tempo_fim_id,
+                                               ft_cadeia_valor.di_unidades_id) \
+                                .outerjoin(di_planos_entregas, di_planos_entregas.cadeia_valor_id == ft_cadeia_valor.cadeia_valor_id) \
+                                .all()
+            LOGGER.info(f'  ft_cadeia_valor com di_planos_entregas: {len(cadeia_valor_pe)} registros.')
+
+            # Limpa tabela ft_cadeia_valor. Ela será recriada a partir da consulta acima
+            db.session.query(ft_cadeia_valor).delete()
+            db.session.commit()
+
+            for item in cadeia_valor_pe:  
+                if item.di_planos_entregas_id is None:
+                    pe_sk = -1
+                else:   
+                    pe_sk = item.di_planos_entregas_id
+
+                nova_ft_cadeia_valor = ft_cadeia_valor(nome                  = item.nome,
+                                                       cadeia_valor_id       = item.cadeia_valor_id,
+                                                       di_tempo_ini_id       = item.di_tempo_ini_id,
+                                                       di_tempo_fim_id       = item.di_tempo_fim_id,
+                                                       di_unidades_id        = item.di_unidades_id,
+                                                       di_planos_entregas_id = pe_sk,
+                                                       di_processos_id       = -1)
+            
+                db.session.add(nova_ft_cadeia_valor)  
+            db.session.commit()
+            LOGGER.info(f'  ft_cadeia_valor conectada com di_planos_entregas.')
+
+    # ft_cadeia_valor com di_processos
+
+        if 'di_processos' in args:
+            LOGGER.info(f'Iniciando ligação da ft_cadeia_valor com di_processos.')
+            # Juntando referência a processos (pegando chaves substitutas)
+            cadeia_valor_proc = db.session.query(di_processos.di_processos_id,
+                                                 ft_cadeia_valor.di_planos_entregas_id,
+                                                 ft_cadeia_valor.nome,
+                                                 ft_cadeia_valor.cadeia_valor_id,
+                                                 ft_cadeia_valor.di_tempo_ini_id,
+                                                 ft_cadeia_valor.di_tempo_fim_id,
+                                                 ft_cadeia_valor.di_unidades_id) \
+                                .outerjoin(di_processos, di_processos.cadeia_valor_id == ft_cadeia_valor.cadeia_valor_id) \
+                                .all()
+            LOGGER.info(f'  ft_cadeia_valor com di_processos: {len(cadeia_valor_proc)} registros.')
+
+            # Limpa tabela ft_cadeia_valor. Ela será recriada a partir da consulta acima
+            db.session.query(ft_cadeia_valor).delete()
+            db.session.commit()
+
+            for item in cadeia_valor_proc:  
+                if item.di_processos_id is None:
+                    pc_sk = -1
+                else:   
+                    pc_sk = item.di_processos_id
+
+                nova_ft_cadeia_valor = ft_cadeia_valor(nome                  = item.nome,
+                                                       cadeia_valor_id       = item.cadeia_valor_id,
+                                                       di_tempo_ini_id       = item.di_tempo_ini_id,
+                                                       di_tempo_fim_id       = item.di_tempo_fim_id,
+                                                       di_planos_entregas_id = item.di_planos_entregas_id,
+                                                       di_unidades_id        = item.di_unidades_id,
+                                                       di_processos_id       = pc_sk)
+            
+                db.session.add(nova_ft_cadeia_valor)  
+            db.session.commit()
+            LOGGER.info(f'  ft_cadeia_valor conectada com di_processos.')    
+
+
+        end_time = time.perf_counter()
+        
+        elapsed_time = (end_time - start_time)/60
+        LOGGER.info(f'Tempo total de carga da ft_cadeia_valor: {elapsed_time:.2f} minutos.')
+        LOGGER.info(f'...')
+
 
 
 ######################################
@@ -988,6 +976,7 @@ def carga_ft_planejamento(*args):
             db.session.query(ft_planejamento).delete()
             db.session.commit()
             LOGGER.info(f'...')
+            LOGGER.info(f'Início montagem da ft_planejamento. Banco: {os.environ.get("PETRVS_DB_DATABASE")}.')
             LOGGER.info(f'Fato ft_planejamento esvaziada.')
 
             LOGGER.info(f'Iniciando construção de ft_planejamento, já conectanto com di_tempo.')
@@ -1005,7 +994,8 @@ def carga_ft_planejamento(*args):
                 ## Aqui ft_planejamento é criada, pois recebe dados pela primeira vez
                 nova_ft_planejamento = ft_planejamento(di_planejamentos_id = item.di_planejamentos_id,
                                                        di_tempo_ini_id     = item.di_tempo_ini_id,
-                                                       di_objetivos_id     = -1)
+                                                       di_objetivos_id     = -1,
+                                                       di_entregas_id      = -1)
                 
                 db.session.add(nova_ft_planejamento)  
             db.session.commit()
@@ -1034,16 +1024,54 @@ def carga_ft_planejamento(*args):
                 else:   
                     ob_sk = item.di_objetivos_id
 
-                nova_ft_planejamento = ft_planejamento(di_planejamento_id = item.di_planejamento_id,
-                                                       di_tempo_ini_id = item.di_tempo_ini_id,
-                                                       di_objetivos_id       = ob_sk)
+                nova_ft_planejamento = ft_planejamento(di_planejamentos_id = item.di_planejamentos_id,
+                                                       di_tempo_ini_id     = item.di_tempo_ini_id,
+                                                       di_objetivos_id     = ob_sk,
+                                                       di_entregas_id      = -1)
             
                 db.session.add(nova_ft_planejamento)  
             db.session.commit()
             LOGGER.info(f'  ft_planejamento conectada com com di_objetivos.')
 
+    # ft_planejamento com di_entregas
 
+        if 'di_entregas' in args:
+            LOGGER.info(f'Iniciando ligação da ft_planejamento com di_entregas.')
+            # Juntando referência a objetivos (pegando chaves substitutas)
+            planejameto_ent = db.session.query(di_entregas.di_entregas_id,
+                                               ft_planejamento.di_objetivos_id,\
+                                               ft_planejamento.di_planejamentos_id,
+                                               ft_planejamento.di_tempo_ini_id) \
+                                .join(di_objetivos, di_objetivos.di_objetivos_id == ft_planejamento.di_objetivos_id) \
+                                .outerjoin(st_objetivos_entregas, st_objetivos_entregas.planejamento_objetivo_id == di_objetivos.id)\
+                                .outerjoin(di_entregas, di_entregas.id == st_objetivos_entregas.entrega_id) \
+                                .all()
+            LOGGER.info(f'  ft_planejamento com di_entregas: {len(planejameto_ent)} registros.')
 
+            # Limpa tabela ft_planejamento. Ela será recriada a partir da consulta acima
+            db.session.query(ft_planejamento).delete()
+            db.session.commit()
+
+            for item in planejameto_ent:  
+                if item.di_entregas_id is None:
+                    en_sk = -1
+                else:   
+                    en_sk = item.di_entregas_id
+
+                nova_ft_planejamento = ft_planejamento(di_planejamentos_id = item.di_planejamentos_id,
+                                                       di_tempo_ini_id     = item.di_tempo_ini_id,
+                                                       di_objetivos_id     = item.di_objetivos_id,
+                                                       di_entregas_id      = en_sk)
+            
+                db.session.add(nova_ft_planejamento)  
+            db.session.commit()
+            LOGGER.info(f'  ft_planejamento conectada com com di_entregas.')
+
+        end_time = time.perf_counter()
+        
+        elapsed_time = (end_time - start_time)/60
+        LOGGER.info(f'Tempo total de carga da ft_planejamento: {elapsed_time:.2f} minutos.')
+        LOGGER.info(f'...')
 
 
 
@@ -1090,6 +1118,8 @@ def carga_ft_desempenho(*args):
                                                    di_planos_trabalho_id = -1,
                                                    di_avaliacao_id       = -1,
                                                    di_entregas_id        = -1,
+                                                   di_objetivos_id       = -1,
+                                                   di_processos_id       = -1,
                                                    prazo                 = item.prazo,
                                                    tempo_utilizado       = item.tempo_utilizado)
                 
@@ -1110,6 +1140,8 @@ def carga_ft_desempenho(*args):
                                                    ft_desempenho.di_planos_trabalho_id,
                                                    ft_desempenho.di_avaliacao_id,
                                                    ft_desempenho.di_entregas_id,
+                                                   ft_desempenho.di_objetivos_id,
+                                                   ft_desempenho.di_processos_id,
                                                    ft_desempenho.prazo,
                                                    ft_desempenho.tempo_utilizado)\
                                 .join(di_trabalhos, di_trabalhos.di_trabalhos_id == ft_desempenho.di_trabalhos_id)\
@@ -1141,6 +1173,8 @@ def carga_ft_desempenho(*args):
                                                    di_usuarios_id        = us_sk,
                                                    di_trabalhos_id       = item.di_trabalhos_id,
                                                    di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = item.di_objetivos_id,
+                                                   di_processos_id       = item.di_processos_id,
                                                    prazo                 = item.prazo,
                                                    tempo_utilizado       = item.tempo_utilizado)
             
@@ -1161,6 +1195,8 @@ def carga_ft_desempenho(*args):
                                                ft_desempenho.di_tempo_dist_id,
                                                ft_desempenho.di_planos_entregas_id,
                                                ft_desempenho.di_planos_trabalho_id,
+                                               ft_desempenho.di_objetivos_id,
+                                               ft_desempenho.di_processos_id,
                                                ft_desempenho.prazo,
                                                ft_desempenho.tempo_utilizado)\
                                 .outerjoin(di_trabalhos, di_trabalhos.di_trabalhos_id == ft_desempenho.di_trabalhos_id)\
@@ -1186,6 +1222,8 @@ def carga_ft_desempenho(*args):
                                                    di_usuarios_id        = item.di_usuarios_id,
                                                    di_trabalhos_id       = item.di_trabalhos_id,
                                                    di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = item.di_objetivos_id,
+                                                   di_processos_id       = item.di_processos_id,
                                                    prazo                 = item.prazo,
                                                    tempo_utilizado       = item.tempo_utilizado)
             
@@ -1206,6 +1244,8 @@ def carga_ft_desempenho(*args):
                                                ft_desempenho.di_tempo_dist_id,
                                                ft_desempenho.di_planos_entregas_id,
                                                ft_desempenho.di_planos_trabalho_id,
+                                               ft_desempenho.di_objetivos_id,
+                                               ft_desempenho.di_processos_id,
                                                ft_desempenho.prazo,
                                                ft_desempenho.tempo_utilizado)\
                                 .outerjoin(di_trabalhos, di_trabalhos.di_trabalhos_id == ft_desempenho.di_trabalhos_id)\
@@ -1231,6 +1271,8 @@ def carga_ft_desempenho(*args):
                                                    di_usuarios_id        = item.di_usuarios_id,
                                                    di_trabalhos_id       = item.di_trabalhos_id,
                                                    di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = item.di_objetivos_id,
+                                                   di_processos_id       = item.di_processos_id,
                                                    prazo                 = item.prazo,
                                                    tempo_utilizado       = item.tempo_utilizado)
             
@@ -1251,6 +1293,8 @@ def carga_ft_desempenho(*args):
                                              ft_desempenho.di_tempo_dist_id,
                                              ft_desempenho.di_entregas_id,
                                              ft_desempenho.di_planos_trabalho_id,
+                                             ft_desempenho.di_objetivos_id,
+                                             ft_desempenho.di_processos_id,
                                              ft_desempenho.prazo,
                                              ft_desempenho.tempo_utilizado)\
                                 .outerjoin(di_entregas, di_entregas.di_entregas_id == ft_desempenho.di_entregas_id)\
@@ -1276,6 +1320,8 @@ def carga_ft_desempenho(*args):
                                                    di_usuarios_id        = item.di_usuarios_id,
                                                    di_trabalhos_id       = item.di_trabalhos_id,
                                                    di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = item.di_objetivos_id,
+                                                   di_processos_id       = item.di_processos_id,
                                                    prazo                 = item.prazo,
                                                    tempo_utilizado       = item.tempo_utilizado)
             
@@ -1296,6 +1342,8 @@ def carga_ft_desempenho(*args):
                                              ft_desempenho.di_tempo_dist_id,
                                              ft_desempenho.di_entregas_id,
                                              ft_desempenho.di_planos_entregas_id,
+                                             ft_desempenho.di_objetivos_id,
+                                             ft_desempenho.di_processos_id,
                                              ft_desempenho.prazo,
                                              ft_desempenho.tempo_utilizado)\
                                 .outerjoin(di_trabalhos, di_trabalhos.di_trabalhos_id == ft_desempenho.di_trabalhos_id)\
@@ -1321,12 +1369,114 @@ def carga_ft_desempenho(*args):
                                                    di_usuarios_id        = item.di_usuarios_id,
                                                    di_trabalhos_id       = item.di_trabalhos_id,
                                                    di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = item.di_objetivos_id,
+                                                   di_processos_id       = item.di_processos_id,
                                                    prazo                 = item.prazo,
                                                    tempo_utilizado       = item.tempo_utilizado)
             
                 db.session.add(nova_ft_desempenho)  
             db.session.commit()
             LOGGER.info(f'  ft_desempenho conectada com com di_planos_trabalho.')
+
+    # ft_desempenho com di_objetivos
+
+        if 'di_objetivos' in args:
+            # Juntando referência a objetivos (pegando chaves substitutas)
+            LOGGER.info(f'Iniciando ligação da ft_desempenho com di_objetivos.')
+            desempenho_obj = db.session.query(di_objetivos.di_objetivos_id,
+                                             ft_desempenho.di_planos_trabalho_id,
+                                             ft_desempenho.di_avaliacao_id,
+                                             ft_desempenho.di_usuarios_id,
+                                             ft_desempenho.di_unidades_id,
+                                             ft_desempenho.di_trabalhos_id,
+                                             ft_desempenho.di_tempo_dist_id,
+                                             ft_desempenho.di_entregas_id,
+                                             ft_desempenho.di_planos_entregas_id,
+                                             ft_desempenho.di_processos_id,
+                                             ft_desempenho.prazo,
+                                             ft_desempenho.tempo_utilizado)\
+                                .outerjoin(di_entregas, di_entregas.di_entregas_id == ft_desempenho.di_entregas_id)\
+                                .outerjoin(di_objetivos, di_objetivos.entrega_id == di_entregas.id)\
+                                .all()
+            LOGGER.info(f'  ft_desempenho com di_objetivos: {len(desempenho_obj)} registros.')
+
+            # Limpa tabela ft_desempenho. Ela será recriada a partir da consulta acima
+            db.session.query(ft_desempenho).delete()
+            db.session.commit()
+
+            for item in desempenho_obj:  
+                if item.di_objetivos_id is None:
+                    ob_sk = -1
+                else:   
+                    ob_sk = item.di_objetivos_id
+
+                nova_ft_desempenho = ft_desempenho(di_planos_trabalho_id = item.di_planos_trabalho_id,
+                                                   di_planos_entregas_id = item.di_planos_entregas_id,
+                                                   di_entregas_id        = item.di_entregas_id,
+                                                   di_avaliacao_id       = item.di_avaliacao_id,
+                                                   di_unidades_id        = item.di_unidades_id,
+                                                   di_usuarios_id        = item.di_usuarios_id,
+                                                   di_trabalhos_id       = item.di_trabalhos_id,
+                                                   di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = ob_sk,
+                                                   di_processos_id       = item.di_processos_id,
+                                                   prazo                 = item.prazo,
+                                                   tempo_utilizado       = item.tempo_utilizado)
+            
+                db.session.add(nova_ft_desempenho)  
+            db.session.commit()
+            LOGGER.info(f'  ft_desempenho conectada com com di_objetivos.')
+
+    # ft_desempenho com di_processos
+
+        if 'di_processos' in args:
+            # Juntando referência a processos (pegando chaves substitutas)
+            LOGGER.info(f'Iniciando ligação da ft_desempenho com di_processos.')
+            desempenho_proc = db.session.query(di_processos.di_processos_id,
+                                               ft_desempenho.di_planos_trabalho_id,
+                                               ft_desempenho.di_avaliacao_id,
+                                               ft_desempenho.di_usuarios_id,
+                                               ft_desempenho.di_unidades_id,
+                                               ft_desempenho.di_trabalhos_id,
+                                               ft_desempenho.di_tempo_dist_id,
+                                               ft_desempenho.di_entregas_id,
+                                               ft_desempenho.di_planos_entregas_id,
+                                               ft_desempenho.di_objetivos_id,
+                                               ft_desempenho.prazo,
+                                               ft_desempenho.tempo_utilizado)\
+                                .outerjoin(di_entregas, di_entregas.di_entregas_id == ft_desempenho.di_entregas_id)\
+                                .outerjoin(di_processos, di_processos.entrega_id == di_entregas.id)\
+                                .all()
+            LOGGER.info(f'  ft_desempenho com di_processos: {len(desempenho_proc)} registros.')
+
+            # Limpa tabela ft_desempenho. Ela será recriada a partir da consulta acima
+            db.session.query(ft_desempenho).delete()
+            db.session.commit()
+
+            for item in desempenho_proc:  
+                if item.di_processos_id is None:
+                    pr_sk = -1
+                else:   
+                    pr_sk = item.di_processos_id
+
+                nova_ft_desempenho = ft_desempenho(di_planos_trabalho_id = pt_sk,
+                                                   di_planos_entregas_id = item.di_planos_entregas_id,
+                                                   di_entregas_id        = item.di_entregas_id,
+                                                   di_avaliacao_id       = item.di_avaliacao_id,
+                                                   di_unidades_id        = item.di_unidades_id,
+                                                   di_usuarios_id        = item.di_usuarios_id,
+                                                   di_trabalhos_id       = item.di_trabalhos_id,
+                                                   di_tempo_dist_id      = item.di_tempo_dist_id,
+                                                   di_objetivos_id       = item.di_objetivos_id,
+                                                   di_processos_id       = pr_sk,
+                                                   prazo                 = item.prazo,
+                                                   tempo_utilizado       = item.tempo_utilizado)
+            
+                db.session.add(nova_ft_desempenho)  
+            db.session.commit()
+            LOGGER.info(f'  ft_desempenho conectada com com di_processos.')
+
+
 
 
         end_time = time.perf_counter()
@@ -1376,17 +1526,50 @@ def gera_fatos(ft):
     +---------------------------------------------------------------------------------------+
     """
    
-    # if ft == 'ft_entregas':
-    #     # Criando a ft_entregas em tread separado para agilizar o processo
+    if ft == 'ft_objetivos':
+        # Criando a ft_objetivos em tread separado para agilizar o processo
 
-    #     thr = Thread(target=carga_ft_entregas, args=('di_tempo',
-    #                                                 'di_planos_entregas',
-    #                                                 'di_unidades_e_di_usuarios',
-    #                                                 'di_planos_trabalho',
-    #                                                 'di_avaliacoes',))
-    #     thr.start()   
+        thr = Thread(target=carga_ft_objetivos, args=('di_objetivos',
+                                                      'di_entregas',
+                                                      'di_unidades',
+                                                      'di_planejamentos'))
+        thr.start()   
 
-    #     flash('ft_entregas será gerada em segundo plano!','info')
+        flash('ft_objetivos será gerada em segundo plano!','info')
+    
+
+    if ft == 'ft_processos':
+        # Criando a ft_processos em tread separado para agilizar o processo
+
+        thr = Thread(target=carga_ft_processos, args=('di_processos',
+                                                      'di_cadeia_valor',
+                                                      'di_entregas',
+                                                      'di_unidades'))
+        thr.start()   
+
+        flash('ft_processos será gerada em segundo plano!','info')
+    
+    
+    if ft == 'ft_cadeia_valor':
+        # Criando a ft_cadeia_valor em tread separado para agilizar o processo
+
+        thr = Thread(target=carga_ft_cadeia_valor, args=('di_tempo',
+                                                         'di_unidades',
+                                                         'di_planos_entregas',
+                                                         'di_processos'))
+        thr.start()   
+
+        flash('ft_cadeia_valor será gerada em segundo plano!','info')
+    
+    if ft == 'ft_planejamento':
+        # Criando a ft_planejamento em tread separado para agilizar o processo
+
+        thr = Thread(target=carga_ft_planejamento, args=('di_tempo',
+                                                         'di_objetivos',
+                                                         'di_entregas'))
+        thr.start()   
+
+        flash('ft_planejamento será gerada em segundo plano!','info')
 
     if ft == 'ft_desempenho':
         # Criando a ft_desempenho em tread separado para agilizar o processo
@@ -1396,7 +1579,9 @@ def gera_fatos(ft):
                                                        'di_avaliacoes',
                                                        'di_entregas',
                                                        'di_planos_entregas',
-                                                       'di_planos_trabalho',))
+                                                       'di_planos_trabalho',
+                                                       'di_objetivos',
+                                                       'di_processos'))
         thr.start()   
 
         flash('ft_desempenho será gerada em segundo plano!','info')    
